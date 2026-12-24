@@ -87,6 +87,16 @@ spec:
                     Release-branch slice of the per-repo config (KB-154):
                     the branch the run forks from, validates against, and
                     opens its PR against. Empty means "main".
+                adapterMemoryLimit:
+                  type: string
+                  description: >-
+                    Memory limit for the run's headroom containers
+                    (KB-431): the runner, run-duration adapters, and the
+                    per-scope adapter/peer pods hosting adapter sessions.
+                    A positive Kubernetes resource quantity (e.g. 12Gi
+                    for heavy repos); empty keeps the operator's 8Gi
+                    default. Burst headroom only — memory requests are
+                    untouched, so scheduling is unchanged.
                 maxAgentVisits:
                   type: integer
                   default: 2
@@ -420,6 +430,14 @@ spec:
                         against, and opens its PR against (ConfigMap value
                         outranking the spec field; empty remains "main" at
                         consumption).
+                    adapterMemoryLimit:
+                      type: string
+                      description: >-
+                        Rendered memory limit for the run's headroom
+                        containers (KB-431): runner, run-duration
+                        adapters, and per-scope adapter/peer pods
+                        (ConfigMap value outranking the spec field; empty
+                        keeps the operator's 8Gi default).
                 launchManifest:
                   type: object
                   description: >-
