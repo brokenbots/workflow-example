@@ -819,12 +819,12 @@
         },
         "adapterMemoryLimit": {
           "type": "string",
-          "description": "Adapter memory limit (KB-431): the memory limit for the run's headroom containers — the runner, run-duration adapters, and the per-scope adapter/peer pods that host the repo's adapter sessions. A Kubernetes resource quantity, positive (e.g. 12Gi for heavy repos such as criteria-typescript-adapter-claude-agent, OOMKilled at the 8Gi default). Burst headroom only: memory requests are untouched, so scheduling is unchanged. The operator's default stays 8Gi.",
+          "description": "Adapter memory limit (KB-431): the memory limit for the run's headroom containers — the runner, run-duration adapters, and the per-scope adapter/peer pods that host the repo's adapter sessions. A Kubernetes binary quantity at or above the operator's 2Gi floor — the consuming containers keep fixed 2Gi memory requests, so every limit renders requests <= limits (e.g. 12Gi for heavy repos such as criteria-typescript-adapter-claude-agent, OOMKilled at the 8Gi default). Burst headroom only: memory requests are untouched, so scheduling is unchanged. The operator's default stays 8Gi.",
           "minLength": 1,
           "not": {
             "pattern": "^\\s*$"
           },
-          "pattern": "^[1-9][0-9]*(\\.[0-9]+)?(Ei|Pi|Ti|Gi|Mi|Ki|[EPTGMK])?$"
+          "pattern": "^([2-9][0-9]*|[1-9][0-9]+)(Ei|Pi|Ti|Gi)$"
         },
         "tags": {
           "type": "array",

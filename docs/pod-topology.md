@@ -94,15 +94,24 @@ it resolves per run:
    interface-bearing run — whichever lane carried the value (binding,
    configLibrary entry, or the spec directly) — the run fails closed
    unless the tree declares the `adapterMemoryLimit` slot
-   (`adapter_memory_limit` variable).
+   (`adapter_memory_limit` variable). When the tree declares the slot the
+   value is delivered to the tree as that variable in both engine modes
+   (the source-mode `--var` bridge and the image-mode `vars.json`).
 2. The **jobbuilder** (criteria-k8s): the resolved limit feeds the
    `workflowRunnerContainer`/source-mode runner limits, the
    copilot/shell blocks of `adapterResources`/`adapterContainer`, and the
    peer container's per-member max (base kinds stay at their fixed 2Gi).
    The runner env carries it as `ADAPTER_MEMORY_LIMIT` (image and source
-   mode) so the session-side can observe its headroom. An unparseable or
-   non-positive value falls back to the 8Gi default with a warning — a bad
-   value never blocks a run from starting.
+   mode) so the session-side can observe its headroom. The value sits
+   behind a **2Gi floor** (`AdapterMemoryLimitFloor`): the consuming
+   containers keep fixed **2Gi memory requests**, so any resolved limit
+   below the floor would render requests > limits — a spec the API server
+   refuses at every child Job/pod create. Admission (`validateConfigEntry`,
+   KB-310 fail-closed) rejects such a value like the other bad-value
+   shapes, and a hand-written CR below the floor falls back to the 8Gi
+   default with a warning — a bad value never blocks a run from starting,
+   because it is never rendered (unparseable and non-positive values fall
+   back the same way).
 
 Heavy repos opt up explicitly (e.g. `12Gi` for
 criteria-typescript-adapter-claude-agent — KB-421 saw the claude-agent peer

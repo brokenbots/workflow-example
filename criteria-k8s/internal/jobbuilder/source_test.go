@@ -510,7 +510,8 @@ func TestSourceRunnerScriptBehavior(t *testing.T) {
 			"[--var] [ticket_id=] [--var] [repo_dir=/data/intake//repo] "+
 			"[--var] [intake_root=/data/intake] [--var] [triage_root=/data/triage] "+
 			"[--var] [base_branch=main] [--var] [build_cmd=] [--var] [test_cmd=] "+
-			"[--var] [ci_gate_cmd=] [--var] [provider_base_url=] "+
+			"[--var] [ci_gate_cmd=] [--var] [adapter_memory_limit=8Gi] "+
+			"[--var] [provider_base_url=] "+
 			"[--workflow-ref] [28777aacc3cfbe85005ddb27f548116e692c0eb4] "+
 			"[--server] [http://castle:9443] [--events-file] [/tmp/events.ndjson]",
 			"apply must receive the URL, the bridged runtime vars, the pin, and the forwarded flags in order: %s", log)
@@ -535,6 +536,21 @@ func TestSourceRunnerScriptBehavior(t *testing.T) {
 			"the engine must register under the owning run so the proxy attributes its streams to the right run: %s", stubLog)
 		assert.Contains(t, stubLog, "[--server-bootstrap-token] [prenrol-231]",
 			"the engine must present the proxy enrollment credential as its bootstrap token (KB-344): %s", stubLog)
+	})
+
+	// KB-431 review: the declared slot variable adapter_memory_limit
+	// (KB310ConfigSlotVariables) must be delivered to the tree in source
+	// mode too, not only as the ADAPTER_MEMORY_LIMIT env var — a tree that
+	// declares the slot would otherwise force a required variable with no
+	// value, and `criteria apply` fails a required unset variable.
+	t.Run("bridges the resolved adapter memory limit to the tree", func(t *testing.T) {
+		code, out, stubLog := runSourceRunnerScript(t, script, map[string]string{
+			"WORKFLOW_URL":         "git::https://example.com/wf.git",
+			"ADAPTER_MEMORY_LIMIT": "12Gi",
+		})
+		require.Equal(t, 0, code, out)
+		assert.Contains(t, stubLog, "[--var] [adapter_memory_limit=12Gi]",
+			"a declared adapter_memory_limit variable must receive the resolved limit (KB-431/KB-310): %s", stubLog)
 	})
 
 	t.Run("empty run-name and enrollment env put neither flag on the command line", func(t *testing.T) {

@@ -25,9 +25,13 @@ const AdapterMemoryLimitEnvVar = "ADAPTER_MEMORY_LIMIT"
 // adapterMemoryLimit resolves a run's adapter memory limit: the run's
 // rendered spec field (KB-103 config render: a project binding/repo-config
 // value applied onto the spec outranks the author's own spec field), then
-// the built-in default. A set value that fails to parse falls back to the
-// default with a warning — the limit never blocks a run from starting, and
-// an unparseable value cannot be honored safely.
+// the built-in default. A set value that fails to parse, is non-positive,
+// or sits below the adapters' shared floor (criteriav1.AdapterMemoryLimitFloor
+// — the floor rationale lives with the constant) falls back to the default
+// with a warning — the limit never blocks a run from starting, and an
+// un-usable value cannot be honored safely: below the floor the rendered
+// requests would exceed the limit and the API server would refuse every
+// child Job/pod create.
 func adapterMemoryLimit(run *criteriav1.CriteriaRun) resource.Quantity {
 	def := resource.MustParse(AdapterMemoryLimitDefault)
 	if run == nil {
@@ -52,6 +56,17 @@ func adapterMemoryLimit(run *criteriav1.CriteriaRun) resource.Quantity {
 			"run", run.GetName(),
 			"namespace", run.GetNamespace(),
 			"value", raw,
+			"default", AdapterMemoryLimitDefault,
+		)
+		return def
+	}
+	if floor := criteriav1.AdapterMemoryLimitFloorQuantity(); q.Cmp(floor) < 0 {
+		ctrllog.Log.Error(fmt.Errorf("must be at least %s to stay above the containers' fixed 2Gi memory requests, got %q", criteriav1.AdapterMemoryLimitFloor, raw),
+			"adapterMemoryLimit below the floor on CriteriaRun; using the default",
+			"run", run.GetName(),
+			"namespace", run.GetNamespace(),
+			"value", raw,
+			"floor", criteriav1.AdapterMemoryLimitFloor,
 			"default", AdapterMemoryLimitDefault,
 		)
 		return def

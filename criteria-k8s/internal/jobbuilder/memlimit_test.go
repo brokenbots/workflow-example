@@ -95,6 +95,32 @@ func TestAdapterMemoryLimitRunnerContainer(t *testing.T) {
 		assert.Equal(t, "2Gi", request)
 		assert.Equal(t, "8Gi", envValue(runnerContainerOf(t, job).Env, jobbuilder.AdapterMemoryLimitEnvVar))
 	})
+
+	// KB-431 review: the consuming containers keep fixed 2Gi memory requests,
+	// so a resolved limit below that floor renders requests > limits — a
+	// spec the API server refuses at every child Job/pod create. The
+	// resolver must fall back to the default instead of rendering it.
+	t.Run("below-floor values fall back to the default", func(t *testing.T) {
+		for _, below := range []string{"1Gi", "512Mi", "8"} { // "8" is 8 bytes to resource.ParseQuantity
+			job := jobbuilder.BuildRunnerJob(memRun("kb431-low-"+below, below), jobbuilder.Defaults{})
+			require.NotNil(t, job)
+			limit, request := limitMemory(t, runnerContainerOf(t, job))
+			assert.Equal(t, "8Gi", limit, "a below-floor override must ride the default, not render requests > limits")
+			assert.Equal(t, "2Gi", request)
+			assert.Equal(t, "8Gi", envValue(runnerContainerOf(t, job).Env, jobbuilder.AdapterMemoryLimitEnvVar))
+		}
+	})
+
+	// The floor is inclusive: a limit exactly at the fixed request is legal
+	// (requests == limits renders fine) and must be honored verbatim.
+	t.Run("floor-boundary 2Gi is honored verbatim", func(t *testing.T) {
+		job := jobbuilder.BuildRunnerJob(memRun("kb431-floor", "2Gi"), jobbuilder.Defaults{})
+		require.NotNil(t, job)
+		limit, request := limitMemory(t, runnerContainerOf(t, job))
+		assert.Equal(t, criteriav1.AdapterMemoryLimitFloor, limit)
+		assert.Equal(t, "2Gi", request, "requests == limits is a legal spec; requests > limits is not")
+		assert.Equal(t, "2Gi", envValue(runnerContainerOf(t, job).Env, jobbuilder.AdapterMemoryLimitEnvVar))
+	})
 }
 
 // The run-duration adapter (legacy Job) carries the resolved limit in its

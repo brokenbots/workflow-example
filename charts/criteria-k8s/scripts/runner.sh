@@ -197,6 +197,7 @@ jq -n \
     --arg build_cmd "$BUILD_CMD" \
     --arg test_cmd "$TEST_CMD" \
     --arg ci_gate_cmd "$CI_GATE_CMD" \
+    --arg adapter_memory_limit "${ADAPTER_MEMORY_LIMIT:-8Gi}" \
     --arg test_refs "$TEST_REFS" \
     --arg main_ref "$MAIN_REF" \
     --arg stable_ref "$STABLE_REF" \
@@ -218,6 +219,7 @@ jq -n \
         build_cmd: $build_cmd,
         test_cmd: $test_cmd,
         ci_gate_cmd: $ci_gate_cmd,
+        adapter_memory_limit: $adapter_memory_limit,
         test_refs: $test_refs,
         main_ref: $main_ref,
         stable_ref: $stable_ref,

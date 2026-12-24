@@ -1576,6 +1576,13 @@ func TestValidateRejectsBadTagGroupEntry(t *testing.T) {
 		{"unparseable adapterMemoryLimit", ConfigEntry{AdapterMemoryLimit: "banana"}},
 		{"zero adapterMemoryLimit", ConfigEntry{AdapterMemoryLimit: "0"}},
 		{"negative adapterMemoryLimit", ConfigEntry{AdapterMemoryLimit: "-8Gi"}},
+		// KB-431: below the 2Gi floor the rendered containers keep fixed 2Gi
+		// requests, so the limit would render requests > limits (a spec the
+		// API server refuses) — admission fails closed like the other
+		// bad-value shapes ("8" parses as 8 bytes, so it is below-floor too).
+		{"below-floor adapterMemoryLimit", ConfigEntry{AdapterMemoryLimit: "1Gi"}},
+		{"suffix-less below-floor adapterMemoryLimit", ConfigEntry{AdapterMemoryLimit: "8"}},
+		{"below-floor milli adapterMemoryLimit", ConfigEntry{AdapterMemoryLimit: "2000m"}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -1596,6 +1603,14 @@ func TestValidatePositiveTagGroupEntry(t *testing.T) {
 			BaseBranch:         "v0.6.0-release",
 			AdapterMemoryLimit: "12Gi",
 			Tags:               []string{"v0.6.0", "urgent"},
+			TagMatch:           TagMatchAny,
+		},
+		// KB-431: the floor is inclusive — a limit exactly at the fixed
+		// 2Gi request is a legal spec (requests == limits).
+		"repo-b-v060": {
+			BuildCmd:           "make build-b-v060",
+			AdapterMemoryLimit: "2Gi",
+			Tags:               []string{"v0.6.0"},
 			TagMatch:           TagMatchAny,
 		},
 	}

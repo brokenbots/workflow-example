@@ -2,6 +2,7 @@ package v1
 
 import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/api/resource"
 	"k8s.io/apimachinery/pkg/runtime"
 )
 
@@ -1037,6 +1038,23 @@ var KB310ConfigSlotVariables = map[string]string{
 	"ciGateCmd":          "ci_gate_cmd",
 	"baseBranch":         "base_branch",
 	"adapterMemoryLimit": "adapter_memory_limit",
+}
+
+// AdapterMemoryLimitFloor is the lowest honor-able adapter memory limit
+// (KB-431). The consuming containers keep FIXED memory requests of 2Gi (the
+// image/source-mode runners, copilot adapters, and the peer per-member
+// max), so a resolved limit below the floor renders requests > limits — a
+// spec the API server refuses at every child Job/pod create, wedging the
+// whole run. A set value below the floor is therefore not honored: the
+// routes admission (validateConfigEntry) fails closed on it and the
+// jobbuilder resolver falls back to its 8Gi default with a warning.
+const AdapterMemoryLimitFloor = "2Gi"
+
+// AdapterMemoryLimitFloorQuantity parses the floor once for limit-vs-floor
+// comparisons; it panics only on the constant above being malformed (a
+// build-time bug), never on run input.
+func AdapterMemoryLimitFloorQuantity() resource.Quantity {
+	return resource.MustParse(AdapterMemoryLimitFloor)
 }
 
 // AddToScheme adds the types in this group-version to the given scheme.

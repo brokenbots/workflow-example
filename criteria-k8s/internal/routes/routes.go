@@ -1016,6 +1016,14 @@ func validateConfigEntry(name string, entry ConfigEntry) error {
 		if q.Sign() <= 0 {
 			return fmt.Errorf("adapterMemoryLimit %q must be positive", entry.AdapterMemoryLimit)
 		}
+		// KB-431: the consuming containers keep fixed memory requests of 2Gi
+		// (runners, copilot adapters, the peer per-member max), so any limit
+		// below that floor renders requests > limits — a spec the API server
+		// refuses at every child Job/pod create. Fail closed here as the
+		// other bad-value cases do, so a rendered run never carries it.
+		if floor := v1.AdapterMemoryLimitFloorQuantity(); q.Cmp(floor) < 0 {
+			return fmt.Errorf("adapterMemoryLimit %q must be at least %s to stay above the containers' fixed 2Gi memory requests", entry.AdapterMemoryLimit, v1.AdapterMemoryLimitFloor)
+		}
 	}
 	for _, tag := range entry.Tags {
 		if tag == "" {

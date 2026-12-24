@@ -153,6 +153,7 @@ set -- apply "$workflow_url" \
     --var "build_cmd=${BUILD_CMD:-}" \
     --var "test_cmd=${TEST_CMD:-}" \
     --var "ci_gate_cmd=${CI_GATE_CMD:-}" \
+    --var "adapter_memory_limit=${ADAPTER_MEMORY_LIMIT:-8Gi}" \
     --var "provider_base_url=${PROVIDER_BASE_URL:-}"
 workflow_ref="${WORKFLOW_REF-}"
 if [ "$(printf '%s' "$workflow_ref" | tr -d '[:space:]')" != "" ]; then

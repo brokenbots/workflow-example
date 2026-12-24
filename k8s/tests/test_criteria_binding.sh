@@ -495,6 +495,16 @@ expect_reject("binding/secret-env-key", lambda d: d["secrets"][0]["env"].update(
 expect_reject("binding/secret-env-name", lambda d: d["secrets"][0]["env"].update({"with space": "kanboard_app_token"}), "invalid env var name")
 expect_reject("binding/config-unknown-slot", lambda d: d["config"].update({"imageTag": "v9"}), "not a declared config slot")
 expect_reject("binding/config-blank", lambda d: d["config"].update({"ciGateCmd": ""}), "non-empty string")
+
+# KB-431 positive parities: the shipped structural mirror must accept the
+# adapterMemoryLimit config slot exactly as the operator's own parse
+# (binding_test.go's TestParseAdapterMemoryLimitSlot) and the shipped JSON
+# schema do — a validator that drifts either way breaks the three-gate shape.
+kb431_config = copy.deepcopy(good)
+kb431_config["config"]["adapterMemoryLimit"] = "12Gi"
+if kb431_errs := validate_binding(kb431_config, "binding/config-positive-adapterMemoryLimit"):
+    failures.append(f"binding/config-positive-adapterMemoryLimit: structural validator must accept the "
+                    f"adapterMemoryLimit slot (the operator's parse does), got {kb431_errs[:2]}")
 expect_reject("binding/volumes-not-array", lambda d: d.update({"volumes": {"data": {}}}), "must be an array")
 expect_reject("binding/secrets-not-array", lambda d: d.update({"secrets": {"kanboard": {}}}), "must be an array")
 expect_reject("binding/images-not-object", lambda d: d.update({"images": ["shell"]}), "images must be an object")
@@ -528,6 +538,13 @@ try:
         if errors:
             failures.append(f"{os.path.basename(path)}: expected valid against the shipped binding schema, got: "
                             + "; ".join(e.message for e in errors[:3]))
+    # KB-431 positive: a binding carrying the adapterMemoryLimit config slot
+    # must clear the shipped schema — the enum's slot vocabulary stays in
+    # step with binding.go's configSlots and the structural mirror above.
+    kb431_schema_errors = list(binding_validator.iter_errors(kb431_config))
+    if kb431_schema_errors:
+        failures.append("binding/config-positive-adapterMemoryLimit: expected valid against the shipped "
+                        "binding schema, got: " + "; ".join(e.message for e in kb431_schema_errors[:3]))
     reg_validator = jsonschema.Draft7Validator(schemas["routes"])
     reg_errors = list(reg_validator.iter_errors(routes_payload))
     if reg_errors:
