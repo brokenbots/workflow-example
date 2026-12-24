@@ -782,7 +782,7 @@
     },
     "config": {
       "type": "object",
-      "description": "A configLibrary entry (KB-103): per-repo command overrides a run executes on. The entry name identifies the pinned ConfigMap; its data keys (buildCmd/testCmd/ciGateCmd/baseBranch) outrank these inline fields. All fields optional — an entry may name only the keys a repo declares. KB-154: tags + tagMatch turn the entry into a tag-group config (tag-subset selection from the configs label group).",
+      "description": "A configLibrary entry (KB-103): per-repo command overrides a run executes on. The entry name identifies the pinned ConfigMap; its data keys (buildCmd/testCmd/ciGateCmd/baseBranch/adapterMemoryLimit) outrank these inline fields. All fields optional — an entry may name only the keys a repo declares. KB-154: tags + tagMatch turn the entry into a tag-group config (tag-subset selection from the configs label group).",
       "additionalProperties": false,
       "properties": {
         "buildCmd": {
@@ -816,6 +816,15 @@
           "not": {
             "pattern": "^\\s*$"
           }
+        },
+        "adapterMemoryLimit": {
+          "type": "string",
+          "description": "Adapter memory limit (KB-431): the memory limit for the run's headroom containers — the runner, run-duration adapters, and the per-scope adapter/peer pods that host the repo's adapter sessions. A Kubernetes resource quantity, positive (e.g. 12Gi for heavy repos such as criteria-typescript-adapter-claude-agent, OOMKilled at the 8Gi default). Burst headroom only: memory requests are untouched, so scheduling is unchanged. The operator's default stays 8Gi.",
+          "minLength": 1,
+          "not": {
+            "pattern": "^\\s*$"
+          },
+          "pattern": "^[1-9][0-9]*(\\.[0-9]+)?(Ei|Pi|Ti|Gi|Mi|Ki|[EPTGMK])?$"
         },
         "tags": {
           "type": "array",
