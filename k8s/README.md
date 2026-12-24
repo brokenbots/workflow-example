@@ -66,8 +66,11 @@ that component was retired 2026-10-09, KB-228 — Linear cutover complete.)
 | Runner Job | `repo-clone` init container clones the repository; `workflow-runner` runs `criteria apply` and hosts the remote shim. |
 | Adapter Job | One Job per adapter type (`shell`, `copilot`). Adapters phone home to the runner shim over the pod network. |
 
-The runner Job mounts the `linear-spc` CSI volume for the Linear API key and the
-`copilot-spc` CSI volume for the two GitHub tokens. Adapter Jobs mount only the
+The runner Job mounts the SecretProviderClass CSI volumes declared by the
+workflow's binding: the two GitHub tokens via `copilot-spc` plus the
+ticket-provider key (project bindings use `kanboard-spc`; the retired
+`linear-spc` survives only in the Helm chart for dormant image-mode runs,
+KB-281). Adapter Jobs mount only the
 shared `/data` and `/repo` PVCs and have no CSI volumes, no Kubernetes
 Secrets, and no service account token auto-mount.
 
@@ -211,9 +214,11 @@ kubectl apply -f k8s/03-pvc.yaml
 
 ### 5. Apply the operator prerequisites
 
-The operator and its adapter Jobs need the `linear-spc` and `copilot-spc`
-`SecretProviderClass` objects and the `pod-adapter-scripts` ConfigMap. Apply
-all three with the dedicated prerequisite manifest:
+The operator and its adapter Jobs need the `copilot-spc`
+`SecretProviderClass` and the `pod-adapter-scripts` ConfigMap. Apply both with
+the dedicated prerequisite manifest (the `linear-spc` SPC was retired here with
+KB-281; project-level SPCs such as `kanboard-spc` are provisioned per project
+by `k8s/project-lifecycle.sh` / `scripts/platform/`):
 
 ```sh
 kubectl apply -f k8s/operator-prereqs.yaml
@@ -295,7 +300,7 @@ spec:
   image: "localhost:5000/linear-intake-remote:dev"
   buildCmd: "make build"
   testCmd: "make test"
-  ciGateCmd: "make ci-gate"
+  ciGateCmd: "make ci && make vuln-scan"
   maxAgentVisits: 2
   providerBaseUrl: "http://192.168.17.116:11434/v1"
 ```
@@ -386,17 +391,17 @@ Typical failures:
   when the per-run discovery files are missing, or when the pinned adapter
   digest does not match the binary in the image.
 
-### Check the Linear issue state
+### Check the Kanboard ticket state
 
-Look at the ticket in Linear. The workflow moves the issue through the
-configured states:
+Look at the ticket on its Kanboard board. The workflow moves the task through
+the configured board columns:
 
-1. `Triage` when a bug is classified
-2. `In Progress` before the handler starts
-3. `Done` after the PR merges
-4. `In Review` when the run cannot proceed autonomously
+1. The work column before the handler starts
+2. The done column after the PR merges
+3. The review column when the run ends awaiting a human (a parked triage
+   re-arm, or a run that cannot proceed autonomously)
 
-A failure comment is posted to the issue when a step exits non-zero or when a
+A failure comment is posted to the task when a step exits non-zero or when a
 gate rejects its input.
 
 ### Inspect events and artifacts
@@ -415,12 +420,12 @@ Key files:
 | Path | Contents |
 |------|----------|
 | `/data/intake/<ticket_id>/events.ndjson` | One JSON object per workflow event. This is the primary trace. |
-| `/data/intake/<ticket_id>/ticket.json` | Raw Linear issue payload. |
+| `/data/intake/<ticket_id>/ticket.json` | Raw Kanboard task payload (task, tags, comment history). |
 | `/data/intake/<ticket_id>/<ticket_id>.md` | Classified bug report. |
 | `/data/intake/<ticket_id>/workstreams/<ticket_id>.md` | Feature workstream or QA-confirmed bug workstream. |
 | `/data/intake/<ticket_id>/worktree/` | Handler's isolated worktree. |
 | `/data/intake/<ticket_id>/review-notes.md` | Triage reviewer's reasoning. |
-| `/data/intake/<ticket_id>/intake-notes.md` | Questions posted to Linear. |
+| `/data/intake/<ticket_id>/intake-notes.md` | Questions the intake posted to the ticket. |
 
 ### Verify CSI secret mounts
 
@@ -456,8 +461,10 @@ wrapper script, regenerate it:
 
 The runner Job is the only pod that mounts credential volumes:
 
-* `workflow-runner` mounts only the Linear API key at `/secrets/linear_api_key`
-  and the two GitHub tokens at `/home/criteria/secrets`.
+* `workflow-runner` mounts the credential CSI volumes declared by the
+  workflow's binding: the two GitHub tokens at `/home/criteria/secrets` plus the
+  ticket-provider key (the dormant image-mode runner still reads the retired
+  `linear-spc` mount path, `/secrets/linear_api_key`, for legacy runs).
 * `repo-clone` mounts only the workflow GitHub token at `/home/criteria/secrets`.
 * Adapter Jobs do not mount any CSI volume, Kubernetes Secret, or ConfigMap
   containing credentials.
@@ -553,7 +560,24 @@ configure cross-pod mTLS.
 | `values-openbao-csi-provider.yaml` | Helm values for the OpenBao CSI provider chart. |
 | `tests/` | Regression tests for the manifests and launchers. |
 
-For setting up NEW projects/jobs on the platform (deterministic tooling:
-`scripts/platform/`, dry-run-first, one doc) see [docs/jobs-setup.md](../docs/jobs-setup.md).
+| `03-operator-fleet.yaml` | Exported live ground truth for the operator Deployment (KB-372); guarded by the fleet apply-safety drift test. |
+| `04-castle-fleet.yaml` | Exported live ground truth for the Castle Deployment (KB-372). |
+| `06-parapet-fleet.yaml` | Exported live ground truth for the Parapet UI Deployment (KB-372). |
+| `06-parapet.yaml` | Retired legacy parapet manifest (KB-372); intentionally contains no resources. |
+| `kanboard-watcher.yaml` | Raw overlay that runs `criteria-kanboard-watcher` outside Helm. |
+| `operator-rbac.yaml` | Namespaced Role for the operator inside `criteria-jobs`. |
+| `project-lifecycle.sh` | Per-project namespace lifecycle tool (KB-312, ADR 307). |
+| `create-ready-for-development-state.sh` | Legacy Linear deploy-time script (CRI-241), kept with a regression test. |
+| `criteria-binding.schema.json` | Schema of a project binding resource. |
+| `routes.schema.json` | Schema of the routes ConfigMap workflow objects. |
+| `workflow-interface.schema.json` | Schema of a tree's machine-readable interface declaration (KB-310). |
+| `examples/` | Route and binding example manifests (`routes-configmap.yaml`, project bindings). |
+| `fleet/` | Live-verified fleet exports (KB-372): `values-live.yaml`, `fleet-live-state.json`. |
+| `projects/` | Applied per-project binding manifests. |
+| `CRITERIADB-HANDOFF.md`, `PHASE2-HANDOFF.md` | Session-pickup design handoff notes (2026-09). |
 | `criteria-k8s/config/install.yaml` | Operator install manifest (CRD, RBAC, operator and watcher deployments). |
 | `criteria-k8s/config/examples/criteriarun.yaml` | Example `CriteriaRun` for the manual path. |
+
+For setting up NEW projects/jobs on the platform (deterministic tooling:
+`scripts/platform/`, dry-run-first, one doc) see
+[docs/jobs-setup.md](../docs/jobs-setup.md).
