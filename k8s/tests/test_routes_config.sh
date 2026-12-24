@@ -1486,9 +1486,9 @@ for wf_name, wf in base[LIB].items():
 develop_iface = next((i for n, t, i in url_interfaces if n == "kanboard-develop-url"), None)
 if develop_iface is not None:
     honored = {s.get("slot") for s in develop_iface.get("configSlots", [])}
-    if honored != {"baseBranch", "ciGateCmd"}:
+    if honored != {"baseBranch", "ciGateCmd", "adapterMemoryLimit"}:
         failures.append(f"shipped example: kanboard_develop_v1 honors {sorted(honored)},"
-                        " want {baseBranch, ciGateCmd} — re-trim configLibrary when this changes")
+                        " want {adapterMemoryLimit, baseBranch, ciGateCmd} — re-trim configLibrary when this changes")
 
 cfg = base.get("configLibrary", {})
 if "criteria-repo" in cfg:
