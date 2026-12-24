@@ -61,6 +61,28 @@ func TestKB310ConfigSlotDetail(t *testing.T) {
 		assert.Empty(t, kb310ConfigSlotDetail(run, specFieldsRender(run.Spec), nil))
 	})
 
+	// KB-431: the adapter memory limit joins the platform slot surface and
+	// obeys the same tree-declared rule as the other slots.
+	t.Run("adapterMemoryLimit override for an undeclared slot rejects", func(t *testing.T) {
+		run := valid()
+		run.Spec.AdapterMemoryLimit = "12Gi"
+		detail := kb310ConfigSlotDetail(run, specFieldsRender(run.Spec), nil)
+		require.NotEmpty(t, detail, "the memory limit must honor the unknown-slot rule like every slot")
+		assert.Contains(t, detail, `config slot "adapterMemoryLimit"`)
+	})
+
+	t.Run("declared adapterMemoryLimit renders", func(t *testing.T) {
+		run := valid()
+		run.Spec.Workflow.Interface.ConfigSlots = append(run.Spec.Workflow.Interface.ConfigSlots,
+			criteriav1.RunWorkflowInterfaceConfigSlot{
+				Slot:     "adapterMemoryLimit",
+				Variable: "adapter_memory_limit",
+				Target:   "developer",
+			})
+		run.Spec.AdapterMemoryLimit = "12Gi"
+		assert.Empty(t, kb310ConfigSlotDetail(run, specFieldsRender(run.Spec), nil))
+	})
+
 	t.Run("unset undeclared slots override nothing", func(t *testing.T) {
 		run := valid()
 		assert.Empty(t, kb310ConfigSlotDetail(run, specFieldsRender(run.Spec), nil),

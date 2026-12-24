@@ -1,6 +1,7 @@
 package v1
 
 import (
+	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 )
@@ -64,6 +65,21 @@ type CriteriaRunSpec struct {
 	// the operator renders the pinned ConfigMap's baseBranch data key
 	// over it exactly like the command fields.
 	BaseBranch string `json:"baseBranch,omitempty"`
+
+	// AdapterMemoryLimit (KB-431) is the per-repo/per-run slice of the
+	// per-repo config governing the memory LIMIT of the pod containers
+	// that carry the run-adaptive 8Gi burst headroom: the runner container
+	// (image and source mode), the run-duration adapter containers, and
+	// the per-scope adapter/peer pods (KB-421: the claude-agent peer
+	// container was OOMKilled at the hardcoded 8Gi; heavy repos need 12Gi).
+	// Must be a Kubernetes resource quantity (e.g. "12Gi"). The watcher
+	// stamps it from the selected configLibrary entry, and the operator
+	// renders the pinned ConfigMap's adapterMemoryLimit data key over it
+	// exactly like the command fields (cutover projects carry it through
+	// the binding's adapterMemoryLimit config slot). Empty keeps the
+	// jobbuilder's built-in 8Gi default; memory REQUESTS are untouched, so
+	// scheduling is unchanged — the limit is burst headroom only.
+	AdapterMemoryLimit string `json:"adapterMemoryLimit,omitempty"`
 
 	// MaxAgentVisits limits how many times each agent gate may be visited.
 	MaxAgentVisits int `json:"maxAgentVisits,omitempty"`
@@ -196,6 +212,12 @@ type RunConfigRender struct {
 	// validates against, and opens its PR against (ConfigMap value
 	// outranking the spec field; empty remains "main" at consumption).
 	BaseBranch string `json:"baseBranch,omitempty"`
+
+	// AdapterMemoryLimit (KB-431) is the rendered memory limit for the
+	// run's headroom containers (runner, run-duration adapters, per-scope
+	// adapter/peer pods): ConfigMap/binding value outranking the spec
+	// field; empty keeps the jobbuilder's built-in 8Gi default.
+	AdapterMemoryLimit string `json:"adapterMemoryLimit,omitempty"`
 }
 
 // RunWorkflow is a workflow-library object resolved from the routes
@@ -344,7 +366,8 @@ type RunWorkflowInterfaceMount struct {
 type RunWorkflowInterfaceConfigSlot struct {
 	// Slot is the config key name the binding may carry (camelCase,
 	// lowercase first letter): either a platform core key
-	// (buildCmd/testCmd/ciGateCmd/baseBranch) or a declared tree slot.
+	// (buildCmd/testCmd/ciGateCmd/baseBranch/adapterMemoryLimit — KB-431
+	// renders the adapter memory limit) or a declared tree slot.
 	Slot string `json:"slot"`
 
 	// Variable is the tree variable the slot's value renders as
@@ -1010,10 +1033,28 @@ var SchemeBuilder = runtime.NewSchemeBuilder(addKnownTypes)
 // it. Shared by internal/routes (workflow-interface parsing) and
 // internal/controller (render-time slot validation).
 var KB310ConfigSlotVariables = map[string]string{
-	"buildCmd":   "build_cmd",
-	"testCmd":    "test_cmd",
-	"ciGateCmd":  "ci_gate_cmd",
-	"baseBranch": "base_branch",
+	"buildCmd":           "build_cmd",
+	"testCmd":            "test_cmd",
+	"ciGateCmd":          "ci_gate_cmd",
+	"baseBranch":         "base_branch",
+	"adapterMemoryLimit": "adapter_memory_limit",
+}
+
+// AdapterMemoryLimitFloor is the lowest honor-able adapter memory limit
+// (KB-431). The consuming containers keep FIXED memory requests of 2Gi (the
+// image/source-mode runners, copilot adapters, and the peer per-member
+// max), so a resolved limit below the floor renders requests > limits — a
+// spec the API server refuses at every child Job/pod create, wedging the
+// whole run. A set value below the floor is therefore not honored: the
+// routes admission (validateConfigEntry) fails closed on it and the
+// jobbuilder resolver falls back to its 8Gi default with a warning.
+const AdapterMemoryLimitFloor = "2Gi"
+
+// AdapterMemoryLimitFloorQuantity parses the floor once for limit-vs-floor
+// comparisons; it panics only on the constant above being malformed (a
+// build-time bug), never on run input.
+func AdapterMemoryLimitFloorQuantity() resource.Quantity {
+	return resource.MustParse(AdapterMemoryLimitFloor)
 }
 
 // AddToScheme adds the types in this group-version to the given scheme.

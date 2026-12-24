@@ -41,6 +41,11 @@ func StampRepoConfig(spec *criteriav1.CriteriaRunSpec, sel *routes.Selection, cf
 	if cfgEntry.BaseBranch != "" {
 		spec.BaseBranch = cfgEntry.BaseBranch
 	}
+	// KB-431: the repo's adapter memory limit stamps the same way — an
+	// entry that omits it keeps whatever the run spec already carries.
+	if cfgEntry.AdapterMemoryLimit != "" {
+		spec.AdapterMemoryLimit = cfgEntry.AdapterMemoryLimit
+	}
 	spec.ConfigRef = cfg
 }
 

@@ -85,6 +85,24 @@ func TestStampRepoConfigNilSafe(t *testing.T) {
 			t.Errorf("BaseBranch = %q, want the untouched watcher flag value", spec.BaseBranch)
 		}
 	})
+	t.Run("entry adapterMemoryLimit stamps and empty keeps the spec value (KB-431)", func(t *testing.T) {
+		spec = criteriav1.CriteriaRunSpec{AdapterMemoryLimit: "8Gi"}
+		StampRepoConfig(&spec, &routes.Selection{
+			ConfigName: "repo-a",
+			Config:     routes.ConfigEntry{BuildCmd: "make build-a", AdapterMemoryLimit: "12Gi"},
+		}, &criteriav1.CriteriaRunConfigRef{Name: "repo-a", ResourceVersion: "7"})
+		if spec.AdapterMemoryLimit != "12Gi" {
+			t.Errorf("AdapterMemoryLimit = %q, want the entry's 12Gi (heavy-repo override, KB-421)", spec.AdapterMemoryLimit)
+		}
+		spec = criteriav1.CriteriaRunSpec{AdapterMemoryLimit: "run-level"}
+		StampRepoConfig(&spec, &routes.Selection{
+			ConfigName: "repo-a",
+			Config:     routes.ConfigEntry{AdapterMemoryLimit: ""},
+		}, nil)
+		if spec.AdapterMemoryLimit != "run-level" {
+			t.Errorf("AdapterMemoryLimit = %q, want the untouched spec value", spec.AdapterMemoryLimit)
+		}
+	})
 }
 
 func TestPinConfigRef(t *testing.T) {

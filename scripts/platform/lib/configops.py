@@ -15,6 +15,7 @@ SLOT_VARIABLES = {  # KB-310 config-slot surface (castle confighome record.go)
     "testCmd": "test_cmd",
     "ciGateCmd": "ci_gate_cmd",
     "baseBranch": "base_branch",
+    "adapterMemoryLimit": "adapter_memory_limit",
 }
 
 ROUTE_KEYS = {"name", "workflow", "project", "states", "tags", "configRef"}

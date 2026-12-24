@@ -464,7 +464,7 @@ func BuildAdapterJob(run *criteriav1.CriteriaRun, defaults Defaults, kind string
 		job.Spec.Template.Spec.ServiceAccountName = "criteria-runner"
 	}
 	job.Spec.Template.Spec.Containers = []corev1.Container{
-		adapterContainer(kind, image, JobName(run), plan),
+		adapterContainer(kind, image, JobName(run), plan, adapterMemoryLimit(run)),
 	}
 	job.Spec.Template.Spec.Volumes = plan.adapterVolumes(dataPVC, true)
 	plan.applyHostAffinity(job.Spec.Template.Labels, &job.Spec.Template.Spec)
@@ -648,6 +648,9 @@ func workflowRunnerContainer(run *criteriav1.CriteriaRun, image, repoDir, intake
 		env = append(env, corev1.EnvVar{Name: "CRITERIA_PROXY_ENROLLMENT_TOKEN", Value: tok})
 	}
 	env = appendEnvDistinct(env, plan.runnerEnvs())
+	// KB-431: the resolved adapter memory limit, so the session-side can
+	// observe the headroom its adapters are scheduled with.
+	env = appendEnvDistinct(env, adapterMemoryLimitEnv(run))
 
 	return corev1.Container{
 		Name:            RunnerContainerName,
@@ -663,14 +666,18 @@ func workflowRunnerContainer(run *criteriav1.CriteriaRun, image, repoDir, intake
 				corev1.ResourceCPU:    resourceQuantity("1000m"),
 			},
 			Limits: corev1.ResourceList{
-				corev1.ResourceMemory: resourceQuantity("8Gi"),
+				// KB-431: the runner rides the run's resolved adapter memory
+				// limit (default 8Gi); requests stay fixed so scheduling is
+				// unchanged. Heavy repos (KB-421 claude-agent, OOMKilled at
+				// 8Gi) need the headroom too.
+				corev1.ResourceMemory: adapterMemoryLimit(run),
 				corev1.ResourceCPU:    resourceQuantity("4000m"),
 			},
 		},
 	}
 }
 
-func adapterContainer(kind, image, runnerJobName string, plan *workflowPlan) corev1.Container {
+func adapterContainer(kind, image, runnerJobName string, plan *workflowPlan, memLimit resource.Quantity) corev1.Container {
 	resources := corev1.ResourceRequirements{
 		Requests: corev1.ResourceList{
 			corev1.ResourceMemory: resourceQuantity("512Mi"),
@@ -691,8 +698,9 @@ func adapterContainer(kind, image, runnerJobName string, plan *workflowPlan) cor
 				// CRI-272: the 4Gi cap OOM-killed the adapter mid-tool on
 				// memory-heavy workloads (npm ci + full test baseline + Go
 				// builds in one sandbox), which surfaced as the copilot
-				// session-death crash family. Raise to 8Gi.
-				corev1.ResourceMemory: resourceQuantity("8Gi"),
+				// session-death crash family. Base 8Gi; KB-431 lets the run
+				// resolve it higher (KB-421 claude-agent needs 12Gi).
+				corev1.ResourceMemory: memLimit.DeepCopy(),
 				corev1.ResourceCPU:    resourceQuantity("2000m"),
 			},
 		}
@@ -706,7 +714,7 @@ func adapterContainer(kind, image, runnerJobName string, plan *workflowPlan) cor
 		// Requests stay at 512Mi so scheduling is unchanged; the limit is
 		// burst headroom only.
 		resources.Limits = corev1.ResourceList{
-			corev1.ResourceMemory: resourceQuantity("8Gi"),
+			corev1.ResourceMemory: memLimit.DeepCopy(),
 			corev1.ResourceCPU:    resourceQuantity("2000m"),
 		}
 	}

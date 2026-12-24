@@ -74,6 +74,16 @@ spec:
                     Release-branch slice of the per-repo config (KB-154):
                     the branch the run forks from, validates against, and
                     opens its PR against. Empty means "main".
+                adapterMemoryLimit:
+                  type: string
+                  description: >-
+                    Memory limit for the run's headroom containers
+                    (KB-431): the runner, run-duration adapters, and the
+                    per-scope adapter/peer pods hosting adapter sessions.
+                    A positive Kubernetes resource quantity (e.g. 12Gi
+                    for heavy repos); empty keeps the operator's 8Gi
+                    default. Burst headroom only — memory requests are
+                    untouched, so scheduling is unchanged.
                 maxAgentVisits:
                   type: integer
                   default: 2
@@ -317,8 +327,8 @@ spec:
                     resolves the run's config from the routes configLibrary
                     and pins the ConfigMap name plus the resourceVersion
                     observed at stamping time. The operator renders the
-                    run's build/test/ci-gate commands and baseBranch
-                    (KB-154) from it (ConfigMap values outrank the spec fields) and re-verifies the pin
+                    run's build/test/ci-gate commands, baseBranch
+                    (KB-154), and adapterMemoryLimit (KB-431) from it (ConfigMap values outrank the spec fields) and re-verifies the pin
                     on every reconcile pass: a ConfigMap replaced under an
                     admitted run fails it with a ConfigRenderDrift
                     condition (the workflowSource ref-pin symmetry, CRI-226).
@@ -407,6 +417,14 @@ spec:
                         against, and opens its PR against (ConfigMap value
                         outranking the spec field; empty remains "main" at
                         consumption).
+                    adapterMemoryLimit:
+                      type: string
+                      description: >-
+                        Rendered memory limit for the run's headroom
+                        containers (KB-431): runner, run-duration
+                        adapters, and per-scope adapter/peer pods
+                        (ConfigMap value outranking the spec field; empty
+                        keeps the operator's 8Gi default).
                 launchManifest:
                   type: object
                   description: >-

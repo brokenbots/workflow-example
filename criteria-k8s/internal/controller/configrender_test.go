@@ -271,6 +271,99 @@ func TestReconcileConfigRenderBaseBranch(t *testing.T) {
 	})
 }
 
+// KB-431: the pinned ConfigMap's adapterMemoryLimit key outranks the spec
+// field like every KB-103 config slot; the render records it, the runner
+// env carries the resolved value, and the generated runner container's
+// memory LIMIT is the rendered quantity (requests untouched).
+func TestReconcileConfigRenderAdapterMemoryLimit(t *testing.T) {
+	cm := func(rv, memoryLimit string) *corev1.ConfigMap {
+		data := map[string]string{"buildCmd": "make release-build"}
+		if memoryLimit != "" {
+			data["adapterMemoryLimit"] = memoryLimit
+		}
+		return &corev1.ConfigMap{
+			ObjectMeta: metav1.ObjectMeta{
+				Name:            "repo-a-v060",
+				Namespace:       "default",
+				ResourceVersion: rv,
+			},
+			Data: data,
+		}
+	}
+	newRun := func(name, specLimit string, rv string) *criteriav1.CriteriaRun {
+		r := newProbeRun(name)
+		r.Spec.BuildCmd = "flag-build"
+		r.Spec.AdapterMemoryLimit = specLimit
+		r.Spec.ConfigRef = &criteriav1.CriteriaRunConfigRef{Name: "repo-a-v060", ResourceVersion: rv}
+		return r
+	}
+	runnerMemory := func(t *testing.T, cl client.Client, run *criteriav1.CriteriaRun) (limit, request string) {
+		t.Helper()
+		var job batchv1.Job
+		require.NoError(t, cl.Get(context.Background(), types.NamespacedName{
+			Name: jobbuilder.RunnerJobName(run), Namespace: run.Namespace,
+		}, &job))
+		for _, c := range job.Spec.Template.Spec.Containers {
+			if c.Name != jobbuilder.RunnerContainerName {
+				continue
+			}
+			limitQ := c.Resources.Limits[corev1.ResourceMemory]
+			requestQ := c.Resources.Requests[corev1.ResourceMemory]
+			return limitQ.String(), requestQ.String()
+		}
+		t.Fatal("runner container missing")
+		return "", ""
+	}
+
+	t.Run("CM adapterMemoryLimit outranks the spec field and shapes the runner Job", func(t *testing.T) {
+		scheme := newScheme(t)
+		r0 := newRun("kb431-render-cm-limit", "8Gi", repoCMStamped)
+		cl := configRunClient(t, scheme, r0, cm(repoCMStamped, "12Gi"))
+		rr := newProbeReconciler(cl, scheme, nil)
+
+		reconcileOnce(t, rr, r0)
+
+		var after criteriav1.CriteriaRun
+		require.NoError(t, cl.Get(context.Background(), client.ObjectKeyFromObject(r0), &after))
+		require.NotNil(t, after.Status.ConfigRender)
+		assert.Equal(t, "12Gi", after.Status.ConfigRender.AdapterMemoryLimit, "the CM value records")
+		assert.Equal(t, "8Gi", after.Spec.AdapterMemoryLimit, "the persisted spec keeps the watcher's stamp; the render carries the CM value")
+		env := runnerCommandEnv(t, cl, r0)
+		assert.Equal(t, "12Gi", env["ADAPTER_MEMORY_LIMIT"], "the runner env carries the resolved headroom")
+		limit, request := runnerMemory(t, cl, r0)
+		assert.Equal(t, "12Gi", limit, "the runner container limits on the rendered value (KB-421 evidence: peer OOMKilled at 8Gi)")
+		assert.Equal(t, "2Gi", request, "the memory request stays fixed — scheduling unchanged")
+	})
+	t.Run("CM without the key keeps the spec-stamped limit", func(t *testing.T) {
+		scheme := newScheme(t)
+		r0 := newRun("kb431-render-spec-limit", "12Gi", repoCMStamped)
+		cl := configRunClient(t, scheme, r0, cm(repoCMStamped, ""))
+		rr := newProbeReconciler(cl, scheme, nil)
+
+		reconcileOnce(t, rr, r0)
+
+		var after criteriav1.CriteriaRun
+		require.NoError(t, cl.Get(context.Background(), client.ObjectKeyFromObject(r0), &after))
+		require.NotNil(t, after.Status.ConfigRender)
+		assert.Equal(t, "12Gi", after.Status.ConfigRender.AdapterMemoryLimit, "the spec field records")
+		limit, _ := runnerMemory(t, cl, r0)
+		assert.Equal(t, "12Gi", limit)
+	})
+	t.Run("unset everywhere keeps the built-in 8Gi", func(t *testing.T) {
+		scheme := newScheme(t)
+		r0 := newRun("kb431-render-default-limit", "", repoCMStamped)
+		cl := configRunClient(t, scheme, r0, cm(repoCMStamped, ""))
+		rr := newProbeReconciler(cl, scheme, nil)
+
+		reconcileOnce(t, rr, r0)
+
+		env := runnerCommandEnv(t, cl, r0)
+		assert.Equal(t, "8Gi", env["ADAPTER_MEMORY_LIMIT"], "default behavior unchanged when unset")
+		limit, _ := runnerMemory(t, cl, r0)
+		assert.Equal(t, "8Gi", limit)
+	})
+}
+
 // A name-only pin whose ConfigMap does not exist at admission renders the
 // spec fields alone instead of failing the run (a run may be admitted
 // before its repo's config CM is first created).

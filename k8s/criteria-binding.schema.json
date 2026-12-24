@@ -61,13 +61,15 @@
     },
     "config": {
       "type": "object",
-      "description": "VALUES for the platform config slots the workflow tree declares (KB-310's slot surface, delivered KB-103-shaped): slot name -> literal value the operator renders into the run's build/test/ci-gate commands and baseBranch. Unknown slot names are rejected — a binding may set exactly the slots a tree declares.",
+      "description": "VALUES for the platform config slots the workflow tree declares (KB-310's slot surface, delivered KB-103-shaped): slot name -> literal value the operator renders into the run's build/test/ci-gate commands and baseBranch, or into the run's adapter memory limit. Unknown slot names are rejected — a binding may set exactly the slots a tree declares.",
       "propertyNames": {
+        "description": "The KB-310 config-slot surface (KB310ConfigSlotVariables): buildCmd, testCmd, ciGateCmd, baseBranch deliver the run's command/base values; adapterMemoryLimit (KB-431) carries the run's adapter memory limit, a positive Kubernetes quantity at or above the operator's 2Gi floor (e.g. 12Gi for heavy repos).",
         "enum": [
           "buildCmd",
           "testCmd",
           "ciGateCmd",
-          "baseBranch"
+          "baseBranch",
+          "adapterMemoryLimit"
         ]
       },
       "additionalProperties": {

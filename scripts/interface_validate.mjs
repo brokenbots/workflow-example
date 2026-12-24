@@ -95,6 +95,7 @@ const CONFIG_SLOT_VARIABLES = {
   testCmd: "test_cmd",
   ciGateCmd: "ci_gate_cmd",
   baseBranch: "base_branch",
+  adapterMemoryLimit: "adapter_memory_limit",
 };
 
 function validateInterface(iface, where) {
@@ -183,8 +184,8 @@ function validateInterface(iface, where) {
           fail(where, `configSlots[${i}]: unknown field "${k}"`);
       if (typeof s.slot !== "string" || !SLOT_NAME.test(s.slot) || s.slot.length > 128)
         fail(where, `configSlots[${i}].slot must be a camelCase ConfigMap data key (got ${JSON.stringify(s.slot)})`);
-      if (!["buildCmd", "testCmd", "ciGateCmd", "baseBranch"].includes(s.slot))
-        fail(where, `configSlots[${i}].slot "${s.slot}" is not a platform config key (declare only buildCmd, testCmd, ciGateCmd, or baseBranch — the keys a project binding can carry, KB-310)`);
+      if (!["buildCmd", "testCmd", "ciGateCmd", "baseBranch", "adapterMemoryLimit"].includes(s.slot))
+        fail(where, `configSlots[${i}].slot "${s.slot}" is not a platform config key (declare only buildCmd, testCmd, ciGateCmd, baseBranch, or adapterMemoryLimit — the keys a project binding can carry, KB-310/KB-431)`);
       if (CONFIG_SLOT_VARIABLES[s.slot] && s.variable !== CONFIG_SLOT_VARIABLES[s.slot])
         fail(where, `configSlots[${i}] (${s.slot}).variable must be "${CONFIG_SLOT_VARIABLES[s.slot]}" (the KB-103 render delivers the value as that tree variable, KB-310)`);
       vLabel(s.variable, where, `configSlots[${i}].variable`);
@@ -470,7 +471,7 @@ function bindingStructuralViolations(payload) {
   else
     for (const [slot, value] of Object.entries(payload.config)) {
       if (!Object.prototype.hasOwnProperty.call(CONFIG_SLOT_VARIABLES, slot))
-        problems.push(`binding config slot "${slot}" is not a platform config slot (declare only buildCmd, testCmd, ciGateCmd, baseBranch — fail closed, KB-311)`);
+        problems.push(`binding config slot "${slot}" is not a platform config slot (declare only buildCmd, testCmd, ciGateCmd, baseBranch, or adapterMemoryLimit — fail closed, KB-311)`);
       if (typeof value !== "string" || value.trim() === "")
         problems.push(`binding config["${slot}"] value must be a non-blank string`);
     }
@@ -783,6 +784,7 @@ if (resolvedBindings.length < 2)
   expectStructural("conforming-binding", () => {}, null);
   expectStructural("unknown-top-key", (d) => { d.workflowLibrary = {}; }, `unknown field "workflowLibrary" at the binding top level`);
   expectStructural("unknown-config-slot", (d) => { d.config.unknownSlot = "x"; }, `not a platform config slot`);
+  expectStructural("platform-slot-adapterMemoryLimit", (d) => { d.config.adapterMemoryLimit = "12Gi"; }, null);
   expectStructural("volume-cross-kind", (d) => { d.volumes[0].server = "nfs.example"; }, `cross-kind field "server"`);
   expectStructural("secret-env-name", (d) => { d.secrets[0].env.KANBOARD_APP_TOKEN = "with space"; }, `rendered-key`);
   expectStructural("image-blank", (d) => { d.images.shell = " "; }, `without whitespace`);

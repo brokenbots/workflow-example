@@ -75,6 +75,49 @@ Source-mode engine state lives under `/data/criteria-home/<runner-job>/`
 CRI-125 checkpoints instead of replaying fresh. Image-mode keeps its own
 `/data/criteria` root; the two roots never share state.
 
+## Adapter memory headroom (KB-431)
+
+Every run's **headroom containers** — the runner, the run-duration adapter
+containers, and the per-scope adapter/peer pods that host adapter sessions —
+share one configurable memory **limit**; memory **requests are untouched**, so
+scheduling is unchanged and the limit is burst headroom only. The default is
+**8Gi** (the CRI-272/KB-95 raise history: 4Gi → 8Gi after adapter OOMs), and
+it resolves per run:
+
+1. The **config lane**: a repo's `configLibrary` entry `adapterMemoryLimit`
+   (routes, KB-103 — the pinned ConfigMap's `adapterMemoryLimit` data key
+   outranks the inline value; a KB-311 project binding carries the same
+   `config.adapterMemoryLimit` slot), or the run spec's own
+   `spec.adapterMemoryLimit` field. The rendered value is recorded in
+   `status.configRender.adapterMemoryLimit` with the rest of the KB-103
+   config render, and KB-310 unknown-slot rules apply: for an
+   interface-bearing run — whichever lane carried the value (binding,
+   configLibrary entry, or the spec directly) — the run fails closed
+   unless the tree declares the `adapterMemoryLimit` slot
+   (`adapter_memory_limit` variable). When the tree declares the slot the
+   value is delivered to the tree as that variable in both engine modes
+   (the source-mode `--var` bridge and the image-mode `vars.json`).
+2. The **jobbuilder** (criteria-k8s): the resolved limit feeds the
+   `workflowRunnerContainer`/source-mode runner limits, the
+   copilot/shell blocks of `adapterResources`/`adapterContainer`, and the
+   peer container's per-member max (base kinds stay at their fixed 2Gi).
+   The runner env carries it as `ADAPTER_MEMORY_LIMIT` (image and source
+   mode) so the session-side can observe its headroom. The value sits
+   behind a **2Gi floor** (`AdapterMemoryLimitFloor`): the consuming
+   containers keep fixed **2Gi memory requests**, so any resolved limit
+   below the floor would render requests > limits — a spec the API server
+   refuses at every child Job/pod create. Admission (`validateConfigEntry`,
+   KB-310 fail-closed) rejects such a value like the other bad-value
+   shapes, and a hand-written CR below the floor falls back to the 8Gi
+   default with a warning — a bad value never blocks a run from starting,
+   because it is never rendered (unparseable and non-positive values fall
+   back the same way).
+
+Heavy repos opt up explicitly (e.g. `12Gi` for
+criteria-typescript-adapter-claude-agent — KB-421 saw the claude-agent peer
+OOMKilled at the 8Gi default, fixed live with an in-place pod resize before
+the knob existed).
+
 ## Teardown
 
 Operator-mediated: per-scope adapter pods are deleted when the engine emits

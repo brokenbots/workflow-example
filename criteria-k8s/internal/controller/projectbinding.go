@@ -142,9 +142,10 @@ func runWorkflowSecrets(ss []routes.Secret) []criteriav1.RunWorkflowSecret {
 
 // renderProjectBindingConfig renders a project-bound run's config from the
 // binding CM's config slots (KB-311), the KB-103 delivery shape: the
-// binding's config VALUES (buildCmd/testCmd/ciGateCmd/baseBranch) render
-// once at admission into status.configRender — provenance pinned to the
-// binding ConfigMap's resourceVersion — and every later pass re-verifies
+// binding's config VALUES (buildCmd/testCmd/ciGateCmd/baseBranch/
+// adapterMemoryLimit — KB-431) render once at admission into
+// status.configRender — provenance pinned to the binding ConfigMap's
+// resourceVersion — and every later pass re-verifies
 // the pin, drift-failing fast when the binding CM changed under the run.
 // The recorded render's provenance carries the binding CM's RV even when
 // the payload config map is empty: the pin re-verification watches the
@@ -187,12 +188,13 @@ func (r *CriteriaRunReconciler) renderProjectBindingConfig(ctx context.Context, 
 		return "", fmt.Errorf("parsing project binding ConfigMap %s/%s: %w", ns, ref.Name, err)
 	}
 	render := &criteriav1.RunConfigRender{
-		ConfigMap:       ref.Name,
-		ResourceVersion: cm.ResourceVersion,
-		BuildCmd:        payload.Config["buildCmd"],
-		TestCmd:         payload.Config["testCmd"],
-		CIGateCmd:       payload.Config["ciGateCmd"],
-		BaseBranch:      payload.Config["baseBranch"],
+		ConfigMap:          ref.Name,
+		ResourceVersion:    cm.ResourceVersion,
+		BuildCmd:           payload.Config["buildCmd"],
+		TestCmd:            payload.Config["testCmd"],
+		CIGateCmd:          payload.Config["ciGateCmd"],
+		BaseBranch:         payload.Config["baseBranch"],
+		AdapterMemoryLimit: payload.Config["adapterMemoryLimit"],
 	}
 	// Config slots stay tree-declared (KB-310 unknown-slot rule holds for
 	// the VALUES dimension too): the payload parse rejects unknown slot

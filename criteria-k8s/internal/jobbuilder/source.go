@@ -153,6 +153,7 @@ set -- apply "$workflow_url" \
     --var "build_cmd=${BUILD_CMD:-}" \
     --var "test_cmd=${TEST_CMD:-}" \
     --var "ci_gate_cmd=${CI_GATE_CMD:-}" \
+    --var "adapter_memory_limit=${ADAPTER_MEMORY_LIMIT:-8Gi}" \
     --var "provider_base_url=${PROVIDER_BASE_URL:-}"
 workflow_ref="${WORKFLOW_REF-}"
 if [ "$(printf '%s' "$workflow_ref" | tr -d '[:space:]')" != "" ]; then
@@ -529,6 +530,8 @@ func sourceRunnerContainer(run *criteriav1.CriteriaRun, image, providerBaseURL s
 		env = append(env, corev1.EnvVar{Name: "CRITERIA_PROXY_ENROLLMENT_TOKEN", Value: tok})
 	}
 	env = appendEnvDistinct(env, plan.runnerEnvs())
+	// KB-431: the resolved adapter memory limit, same as image mode.
+	env = appendEnvDistinct(env, adapterMemoryLimitEnv(run))
 	// D69: the entrypoint derives its secret --var pairs from the declared
 	// secrets (see secretVarBindings); newline-separated varname=absfile.
 	env = append(env, corev1.EnvVar{Name: "CRITERIA_SECRET_VARS", Value: secretVarBindings(plan)})
@@ -552,7 +555,10 @@ func sourceRunnerContainer(run *criteriav1.CriteriaRun, image, providerBaseURL s
 				corev1.ResourceCPU:    resourceQuantity("1000m"),
 			},
 			Limits: corev1.ResourceList{
-				corev1.ResourceMemory: resourceQuantity("8Gi"),
+				// KB-431: the source-mode runner rides the run's resolved
+				// adapter memory limit (default 8Gi); requests stay fixed so
+				// scheduling is unchanged.
+				corev1.ResourceMemory: adapterMemoryLimit(run),
 				corev1.ResourceCPU:    resourceQuantity("4000m"),
 			},
 		},

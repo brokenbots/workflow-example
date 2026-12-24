@@ -138,7 +138,7 @@ Write the job spec (JSON, self-contained; schemas below):
 ```
 
 KB-310 slot vocabulary (the only values castle/interpreter accepts):
-`buildCmd`, `testCmd`, `ciGateCmd`, `baseBranch`.
+`buildCmd`, `testCmd`, `ciGateCmd`, `baseBranch`, `adapterMemoryLimit`.
 
 ```
 scripts/platform/platformctl job register --spec job.json [--apply]
