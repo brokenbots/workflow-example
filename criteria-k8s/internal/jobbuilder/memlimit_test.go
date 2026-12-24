@@ -35,8 +35,6 @@ func limitCPU(container corev1.Container) string {
 	return ""
 }
 
-// memRun builds a minimal image-mode CriteriaRun with an optional
-// adapterMemoryLimit override.
 // runnerContainerOf returns the runner container of a generated runner Job.
 func runnerContainerOf(t *testing.T, job *batchv1.Job) corev1.Container {
 	t.Helper()
@@ -49,6 +47,8 @@ func runnerContainerOf(t *testing.T, job *batchv1.Job) corev1.Container {
 	return corev1.Container{}
 }
 
+// memRun builds a minimal image-mode CriteriaRun with an optional
+// adapterMemoryLimit override.
 func memRun(name, memoryLimit string) *criteriav1.CriteriaRun {
 	run := &criteriav1.CriteriaRun{
 		ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: "criteria-jobs"},
