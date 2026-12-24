@@ -128,8 +128,23 @@ func TestParseUnknownConfigSlot(t *testing.T) {
 		data := strings.Replace(examplePayload(),
 			`"baseBranch": "main"`, fmt.Sprintf(`"baseBranch": "main", %q: "main-2"`, slot), 1)
 		if _, err := Parse([]byte(data)); err == nil {
-			t.Errorf("config slot %q accepted; only buildCmd/testCmd/ciGateCmd/baseBranch ship", slot)
+			t.Errorf("config slot %q accepted; only buildCmd/testCmd/ciGateCmd/baseBranch/adapterMemoryLimit ship", slot)
 		}
+	}
+}
+
+// TestParseAdapterMemoryLimitSlot (KB-431): the adapter memory limit is a
+// legal binding config slot with a non-empty string value — a heavy repo's
+// binding carries it without a routes edit.
+func TestParseAdapterMemoryLimitSlot(t *testing.T) {
+	data := strings.Replace(examplePayload(),
+		`"baseBranch": "main"`, `"baseBranch": "main", "adapterMemoryLimit": "12Gi"`, 1)
+	p, err := Parse([]byte(data))
+	if err != nil {
+		t.Fatalf("Parse rejected adapterMemoryLimit config slot: %v", err)
+	}
+	if p.Config["adapterMemoryLimit"] != "12Gi" {
+		t.Errorf("config.adapterMemoryLimit = %q, want 12Gi", p.Config["adapterMemoryLimit"])
 	}
 }
 
@@ -147,6 +162,8 @@ func TestParseValidationFailures(t *testing.T) {
 			`"secretProviderClass": "kanboard-spc",`, "", 1),
 		"config empty value": strings.Replace(examplePayload(),
 			`"baseBranch": "main"`, `"baseBranch": ""`, 1),
+		"adapterMemoryLimit empty value": strings.Replace(examplePayload(),
+			`"baseBranch": "main"`, `"adapterMemoryLimit": ""`, 1),
 	}
 	for name, data := range cases {
 		if _, err := Parse([]byte(data)); err == nil {

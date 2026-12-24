@@ -1572,6 +1572,10 @@ func TestValidateRejectsBadTagGroupEntry(t *testing.T) {
 		{"blank baseBranch", ConfigEntry{BaseBranch: "   "}},
 		{"bad tagMatch", ConfigEntry{Tags: []string{"v0.6.0"}, TagMatch: "some"}},
 		{"empty tag name", ConfigEntry{Tags: []string{""}}},
+		{"blank adapterMemoryLimit", ConfigEntry{AdapterMemoryLimit: "  "}},
+		{"unparseable adapterMemoryLimit", ConfigEntry{AdapterMemoryLimit: "banana"}},
+		{"zero adapterMemoryLimit", ConfigEntry{AdapterMemoryLimit: "0"}},
+		{"negative adapterMemoryLimit", ConfigEntry{AdapterMemoryLimit: "-8Gi"}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -1588,10 +1592,11 @@ func TestValidatePositiveTagGroupEntry(t *testing.T) {
 	p := validPayload()
 	p.ConfigLibrary = map[string]ConfigEntry{
 		"repo-a-v060": {
-			BuildCmd:   "make build",
-			BaseBranch: "v0.6.0-release",
-			Tags:       []string{"v0.6.0", "urgent"},
-			TagMatch:   TagMatchAny,
+			BuildCmd:           "make build",
+			BaseBranch:         "v0.6.0-release",
+			AdapterMemoryLimit: "12Gi",
+			Tags:               []string{"v0.6.0", "urgent"},
+			TagMatch:           TagMatchAny,
 		},
 	}
 	if _, err := Parse(marshalPayload(t, p)); err != nil {
