@@ -65,6 +65,21 @@ type CriteriaRunSpec struct {
 	// over it exactly like the command fields.
 	BaseBranch string `json:"baseBranch,omitempty"`
 
+	// AdapterMemoryLimit (KB-431) is the per-repo/per-run slice of the
+	// per-repo config governing the memory LIMIT of the pod containers
+	// that carry the run-adaptive 8Gi burst headroom: the runner container
+	// (image and source mode), the run-duration adapter containers, and
+	// the per-scope adapter/peer pods (KB-421: the claude-agent peer
+	// container was OOMKilled at the hardcoded 8Gi; heavy repos need 12Gi).
+	// Must be a Kubernetes resource quantity (e.g. "12Gi"). The watcher
+	// stamps it from the selected configLibrary entry, and the operator
+	// renders the pinned ConfigMap's adapterMemoryLimit data key over it
+	// exactly like the command fields (cutover projects carry it through
+	// the binding's adapterMemoryLimit config slot). Empty keeps the
+	// jobbuilder's built-in 8Gi default; memory REQUESTS are untouched, so
+	// scheduling is unchanged — the limit is burst headroom only.
+	AdapterMemoryLimit string `json:"adapterMemoryLimit,omitempty"`
+
 	// MaxAgentVisits limits how many times each agent gate may be visited.
 	MaxAgentVisits int `json:"maxAgentVisits,omitempty"`
 
@@ -196,6 +211,12 @@ type RunConfigRender struct {
 	// validates against, and opens its PR against (ConfigMap value
 	// outranking the spec field; empty remains "main" at consumption).
 	BaseBranch string `json:"baseBranch,omitempty"`
+
+	// AdapterMemoryLimit (KB-431) is the rendered memory limit for the
+	// run's headroom containers (runner, run-duration adapters, per-scope
+	// adapter/peer pods): ConfigMap/binding value outranking the spec
+	// field; empty keeps the jobbuilder's built-in 8Gi default.
+	AdapterMemoryLimit string `json:"adapterMemoryLimit,omitempty"`
 }
 
 // RunWorkflow is a workflow-library object resolved from the routes
