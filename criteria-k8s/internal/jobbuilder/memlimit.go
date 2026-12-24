@@ -1,4 +1,3 @@
-// Package jobbuilder constructs the batch/v1 Jobs that reconcile a CriteriaRun.
 package jobbuilder
 
 import (
@@ -23,7 +22,7 @@ const AdapterMemoryLimitDefault = "8Gi"
 // its adapters were scheduled with.
 const AdapterMemoryLimitEnvVar = "ADAPTER_MEMORY_LIMIT"
 
-// adapterMemoryLimit resolves a run's adapter memory limit: first the run's
+// adapterMemoryLimit resolves a run's adapter memory limit: the run's
 // rendered spec field (KB-103 config render: a project binding/repo-config
 // value applied onto the spec outranks the author's own spec field), then
 // the built-in default. A set value that fails to parse falls back to the

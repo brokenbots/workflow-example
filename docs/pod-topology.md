@@ -90,9 +90,11 @@ it resolves per run:
    `config.adapterMemoryLimit` slot), or the run spec's own
    `spec.adapterMemoryLimit` field. The rendered value is recorded in
    `status.configRender.adapterMemoryLimit` with the rest of the KB-103
-   config render, and KB-310 unknown-slot rules apply: a tree must declare
-   the `adapterMemoryLimit` slot (`adapter_memory_limit` variable) to
-   receive an override from a binding.
+   config render, and KB-310 unknown-slot rules apply: for an
+   interface-bearing run — whichever lane carried the value (binding,
+   configLibrary entry, or the spec directly) — the run fails closed
+   unless the tree declares the `adapterMemoryLimit` slot
+   (`adapter_memory_limit` variable).
 2. The **jobbuilder** (criteria-k8s): the resolved limit feeds the
    `workflowRunnerContainer`/source-mode runner limits, the
    copilot/shell blocks of `adapterResources`/`adapterContainer`, and the
