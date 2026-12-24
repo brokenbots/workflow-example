@@ -365,7 +365,8 @@ type RunWorkflowInterfaceMount struct {
 type RunWorkflowInterfaceConfigSlot struct {
 	// Slot is the config key name the binding may carry (camelCase,
 	// lowercase first letter): either a platform core key
-	// (buildCmd/testCmd/ciGateCmd/baseBranch) or a declared tree slot.
+	// (buildCmd/testCmd/ciGateCmd/baseBranch/adapterMemoryLimit — KB-431
+	// renders the adapter memory limit) or a declared tree slot.
 	Slot string `json:"slot"`
 
 	// Variable is the tree variable the slot's value renders as

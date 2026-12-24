@@ -81,7 +81,7 @@ REPO_RE = re.compile(r"^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$")
 BINDING_KEYS = {"apiVersion", "kind", "images", "env", "volumes", "secrets", "config"}
 VOLUME_KEYS = {"name", "kind", "mountPath", "claim", "server", "path", "sizeLimit", "secretName", "env"}
 SECRET_KEYS = {"name", "secretProviderClass", "mountPath", "env"}
-CONFIG_KEYS = {"buildCmd", "testCmd", "ciGateCmd", "baseBranch"}
+CONFIG_KEYS = {"buildCmd", "testCmd", "ciGateCmd", "baseBranch", "adapterMemoryLimit"}
 PROJECT_ENTRY_KEYS = {"namespace", "repos", "cutover"}
 VOLUME_KINDS = ("pvc", "nfs", "tmp", "k8s-secret")
 CUTOVER_STATES = {"done"}
@@ -268,7 +268,7 @@ def validate_binding(doc, label):
     else:
         for slot, value in config.items():
             if slot not in CONFIG_KEYS:
-                errs.append(f"config slot {slot!r} is not a declared config slot (buildCmd/testCmd/ciGateCmd/baseBranch) — unknown slot, fail closed")
+                errs.append(f"config slot {slot!r} is not a declared config slot (buildCmd/testCmd/ciGateCmd/baseBranch/adapterMemoryLimit) — unknown slot, fail closed")
             if not isinstance(value, str) or value == "":
                 errs.append(f"config.{slot} must be a non-empty string")
     return errs

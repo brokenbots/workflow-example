@@ -108,7 +108,7 @@ PROJECT_ENTRY_KEYS = {"namespace", "repos", "cutover", "imageConflictPolicy"}
 # per-ticket policy stamp and the project's override share it.
 WORKFLOW_IMAGE_POLICIES = ("fail-closed", "prefer-event", "prefer-metadata")
 REPO_REF_RE = re.compile(r"^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$")
-CONFIG_KEYS = {"buildCmd", "testCmd", "ciGateCmd", "baseBranch", "tags", "tagMatch"}
+CONFIG_KEYS = {"buildCmd", "testCmd", "ciGateCmd", "baseBranch", "adapterMemoryLimit", "tags", "tagMatch"}
 CONFIG_TAG_MATCHES = {"", "all", "any"}
 VOLUME_KINDS = ("pvc", "nfs", "tmp", "k8s-secret")
 WORKFLOW_TYPES = ("url", "image")

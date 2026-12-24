@@ -142,9 +142,10 @@ func runWorkflowSecrets(ss []routes.Secret) []criteriav1.RunWorkflowSecret {
 
 // renderProjectBindingConfig renders a project-bound run's config from the
 // binding CM's config slots (KB-311), the KB-103 delivery shape: the
-// binding's config VALUES (buildCmd/testCmd/ciGateCmd/baseBranch) render
-// once at admission into status.configRender — provenance pinned to the
-// binding ConfigMap's resourceVersion — and every later pass re-verifies
+// binding's config VALUES (buildCmd/testCmd/ciGateCmd/baseBranch/
+// adapterMemoryLimit — KB-431) render once at admission into
+// status.configRender — provenance pinned to the binding ConfigMap's
+// resourceVersion — and every later pass re-verifies
 // the pin, drift-failing fast when the binding CM changed under the run.
 // The recorded render's provenance carries the binding CM's RV even when
 // the payload config map is empty: the pin re-verification watches the
