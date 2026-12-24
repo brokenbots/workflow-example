@@ -401,7 +401,7 @@ step "plan_parts" {
 // prints ONLY the count on stdout (KB-351 — one extraction per step).
 // The REDUCED count lands in data.internal.part_count — the slot chain's
 // gating input (the exit counts the STAMPED slot verdicts, not the plan:
-// TODO-8's exit semantics live in the per-slot routes).
+// the exit semantics live in the per-slot routes).
 step "reduce_plan_parts" {
     target  = adapter.shell.sh
     timeout = "10s"
@@ -713,11 +713,10 @@ step "p1_refute" {
     }
 }
 
-// The slot's REMEDIATION call — the copilot remediation agent (TODO-4's
-// typed family; the skeleton's shell placeholder is gone). Reads ONLY the
-// slot findings (written by the develop part_help arm or p1_refute).
-// max_visits bounds the verify-failure remediation re-entries (TODO-6's
-// bounded reverify loop; NO unbounded re-develop circuit).
+// The slot's REMEDIATION call — the copilot remediation agent. Reads ONLY
+// the slot findings (written by the develop part_help arm or p1_refute).
+// max_visits bounds the verify-failure remediation re-entries (the bounded
+// reverify loop; NO unbounded re-develop circuit).
 step "pair_part_p1_remediate" {
     target     = adapter.copilot.pair_part_p1_remediator
     max_visits = var.max_agent_visits
@@ -772,7 +771,7 @@ step "pair_part_p1_remediate" {
     }
 }
 
-// The slot's REVERIFY (TODO-6): the same shared verify script re-runs;
+// The slot's REVERIFY: the same shared verify script re-runs;
 // on success it re-stamps pair_slot_p1_verdict from stdout (the
 // remediation's fix is the committed work the verify asserts) BEFORE
 // route_slot_p1 reads it. failure -> pair_part_p1_remediate (max_visits
@@ -808,8 +807,8 @@ step "p1_reverify" {
 // KB-151: the part verdict is the tree's OWN data.internal. The slot's
 // route reads data.internal.pair_slot_p1_verdict (re-stamped by the
 // verify / reverify step's write) and compares the REDUCED count with
-// the slot index (TODO-8's per-slot exit semantics). Both conditions are
-// total (try-wrapped). TODO-5's stale part_help siblings are removed —
+// the slot index (the per-slot exit semantics). Both conditions are
+// total (try-wrapped). The stale part_help siblings are removed —
 // the remediation route enters directly from the develop arms and the
 // reverify, never via this route's reads.
 switch "route_slot_p1" {
@@ -1622,7 +1621,7 @@ step "p4_reverify" {
 // The LAST slot's route — the slot chain's exit. Verdict==part_ready with
 // any remaining reduced count is IMPOSSIBLE (p4 is the last slot) — the
 // only part_ready shape here is count==4, the chain exit to the checkpoint
-// push. TODO-5's stale part_help siblings (reading p1..p3's verdicts) are
+// push. The stale part_help siblings (reading p1..p3's verdicts) are
 // REMOVED — remediation re-entries are max_visits-bounded inside the
 // slot's own (verify/refute -> remediate -> reverify) sub-chains.
 switch "route_slot_p4" {
@@ -1637,8 +1636,8 @@ switch "route_slot_p4" {
 
 // ── Checkpoint / upstream (v1 verbatim) ─────────────────────────────────────
 
-// The LOCAL checkpoint verify after the slot chain. TODO-10's widened
-// verify inputs: the four slot verdicts + the part plan ride the script's
+// The LOCAL checkpoint verify after the slot chain. The widened verify
+// inputs: the four slot verdicts + the part plan ride the script's
 // criteria inputs; the script asserts the PLANNED slots' part_ready
 // before printing checkpoint_local semantics. Keep the entry_sha compare
 // semantics (KB-211 re-based, Wave-1 verified); the push stays delegated
@@ -1936,7 +1935,7 @@ step "fail_pair_verdict_parking" {
 // Declared subworkflow outputs read data.internal blocks. Every verdict
 // whose value the PARENT consumes copies the value into its paired
 // data.internal on its route (the "copies value = output.<field>" rule).
-// The parent's dial step routes on these — TODO-7 (the parent dial) stays
+// The parent's dial step routes on these — the parent dial stays
 // SKIPPED in this pass: tree-internal surface only.
 
 output "pair_verdict" {

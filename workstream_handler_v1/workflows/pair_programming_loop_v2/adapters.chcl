@@ -11,7 +11,7 @@
 //               (deep lane; ruling 9's effort split — same developer
 //               charter, heavier model config)
 //   remediating: pair_part_pN_remediator (one remediation call per slot;
-//               TODO-6's reverify loop max_visits bounded)
+//               the reverify loop's max_visits bound applies)
 
 environment "remote" "worktree" {
     // Per-scope sessions: each scope gets its own adapter pod, torn down at
@@ -186,8 +186,8 @@ adapter "copilot" "pair_part_p4_dev_deep" {
 // Per-part remediation agents (agents/pair_part_remediate.md.tftpl prompt;
 // pair_part_rem.md's unreferenced charter was never a system_prompt — the
 // adapter config reads agents/developer.md) — the same slot-instance-name/
-// fresh-conversation discipline as the developers. TODO-6's reverify loop
-// (verify failure -> remediate max_visits) bounds this step's re-entries.
+// fresh-conversation discipline as the developers. The reverify loop's
+// (verify failure -> remediate max_visits) bound limits this step's re-entries.
 adapter "copilot" "pair_part_p1_remediator" {
     environment = remote.worktree
     source  = "ghcr.io/brokenbots/criteria-adapter-copilot"
