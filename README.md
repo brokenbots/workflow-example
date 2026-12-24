@@ -93,9 +93,15 @@ DRY_RUN=1 ./k8s/launch-ticket-job.sh
 
 ### Credential handling
 
-The container entrypoint reads the three required tokens from environment
-variables first. When a variable is absent, it falls back to reading the
-corresponding file from a `/secrets` CSI mount (`/secrets/linear_api_key`,
-`/secrets/workflow_github_token`, `/secrets/reviewer_github_token`). The Job
-template supplies credentials through a Kubernetes Secret by default, but a
-CSI-backed `/secrets` volume can be used instead.
+The Job template supplies credentials as environment variables through the
+optional `linear-intake-credentials` Secret: the launcher builds it straight
+from the `LINEAR_API_KEY`, `WORKFLOW_GITHUB_TOKEN`, `REVIEWER_GITHUB_TOKEN`
+env vars (uppercase keys), while `k8s/create-secret-from-openbao.sh`
+rebuilds it (lowercase keys, plus the castle config) from the OpenBao
+`criteria/linear` storage. The `criteria-base` entrypoint forwards the
+remaining argv to `criteria apply`. The entrypoint has no `/secrets` fallback.
+File-backed secret handling is an image-mode / operator concern: the
+pod-adapter runner reads `linear_api_key` from the `linear-spc` CSI mount and
+passes the GitHub tokens to `criteria apply` as `file:` variable origins from
+`/home/criteria/secrets`; project bindings mount their SPC lanes at the paths
+the binding declares.

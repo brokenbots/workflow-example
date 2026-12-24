@@ -118,10 +118,17 @@ plane. Before installing:
        policies=criteria-jobs ttl=1h
    kubectl exec -n default openbao-0 -- \
      env VAULT_TOKEN=$VAULT_TOKEN vault kv put criteria/linear \
-       linear_api_key="$LINEAR_API_KEY" \
+       kanboard_app_token="$KANBOARD_APP_TOKEN" \
+       kanboard_url="$KANBOARD_URL" \
        workflow_github_token="$WORKFLOW_GITHUB_TOKEN" \
-       reviewer_github_token="$REVIEWER_GITHUB_TOKEN"
+       reviewer_github_token="$REVIEWER_GITHUB_TOKEN" \
+       linear_api_key="$LINEAR_API_KEY"
    ```
+
+   All lanes read from the single `criteria/linear` path: the per-project
+   `kanboard-spc` SecretProviderClasses emitted by `k8s/project-lifecycle.sh`
+   resolve `kanboard_app_token` and `kanboard_url` from the same KVv2 secret,
+   so one seed satisfies chart and operator mounts alike.
 
    No Kubernetes Secret is templated: credentials only ever reach pods through
    the CSI mounts.

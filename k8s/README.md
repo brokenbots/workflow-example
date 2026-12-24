@@ -196,15 +196,24 @@ kubectl exec -n default openbao-0 -- \
     ttl=1h
 ```
 
-Store the credentials in OpenBao:
+Store the credentials in OpenBao. Every SPC lane resolves its keys from the
+single `criteria/linear` KVv2 secret path — the per-project SPCs
+(`kanboard-spc` et al.) reuse the same platform path, so one seed satisfies
+all of them:
 
 ```sh
 kubectl exec -n default openbao-0 -- \
   env VAULT_TOKEN=$VAULT_TOKEN vault kv put criteria/linear \
-    linear_api_key="$LINEAR_API_KEY" \
+    kanboard_app_token="$KANBOARD_APP_TOKEN" \
+    kanboard_url="$KANBOARD_URL" \
     workflow_github_token="$WORKFLOW_GITHUB_TOKEN" \
-    reviewer_github_token="$REVIEWER_GITHUB_TOKEN"
+    reviewer_github_token="$REVIEWER_GITHUB_TOKEN" \
+    linear_api_key="$LINEAR_API_KEY"
 ```
+
+`linear_api_key` is only consumed by the chart-retained `linear-spc` legacy
+image-mode mount (KB-281); the key can be omitted when no image-mode runs
+are used.
 
 ### 4. Create the PVCs
 
@@ -385,8 +394,11 @@ Typical failures:
 
 * `repo-clone` exits non-zero when the workflow GitHub token cannot read the
   repository, or when `REPO_URL` is missing.
-* `workflow-runner` exits if the Linear API key is missing, `ALLOW_DIRTY` is
-  invalid, or workflow validation fails.
+* `workflow-runner` exits when required credentials are missing: image-mode
+  runs need the `linear_api_key` file mounted at `/secrets/linear_api_key`;
+  binding-mode runs need every declared secret key present at its mount path
+  (e.g. `kanboard_app_token`, `workflow_github_token`). `ALLOW_DIRTY` invalid,
+  or workflow validation failing, also aborts the run.
 * Adapter containers loop or crash when they cannot reach the runner shim,
   when the per-run discovery files are missing, or when the pinned adapter
   digest does not match the binary in the image.
@@ -429,19 +441,29 @@ Key files:
 
 ### Verify CSI secret mounts
 
-If the runner fails with "required via /secrets/...", check that the CSI
-volume mounted correctly:
+If a run cannot start or reports a missing credential, check that the CSI
+volumes on the runner mounted the declared lanes. Each secret lane is one CSI
+volume mounted at the binding's `mountPath`; the SecretProviderClass
+materializes one file per declared object with the SPC's `filePermission`
+(`0444` in the shipped SPCs):
 
 ```sh
+# GitHub tokens (copilot-spc lane)
 kubectl exec -n criteria-jobs job/<run-name> -c workflow-runner -- \
-  ls -la /secrets/
+  ls -l /home/criteria/secrets
 
+# Per-project ticket-provider keys (kanboard-spc lane)
 kubectl exec -n criteria-jobs job/<run-name> -c workflow-runner -- \
-  cat /secrets/linear_api_key | head -c 8
+  ls -l /home/criteria/kanboard-secrets
 ```
 
-You should see a single file with mode `0600` owned by the `fsGroup` user
-(`10001`).
+Each lane shows one file per SPC object (`workflow_github_token`,
+`reviewer_github_token`; `kanboard_app_token`, `kanboard_url`), readable by
+the `fsGroup` user (`10001`).
+
+Legacy image-mode runs mount the chart-retained `linear-spc` at `/secrets/`
+instead; the runner wrapper's `LINEAR_API_KEY is required via
+/secrets/linear_api_key` exit refers to that volume.
 
 ### Regenerate the prerequisite manifest
 
@@ -478,7 +500,9 @@ environment.
 Credentials are stored in OpenBao and injected by the CSI driver as files
 inside the runner's containers. They are never written to the pod spec, never
 exposed as environment variables, and never persisted in the container image.
-The driver mounts each volume read-only with `0600` permissions. The OpenBao
+The driver mounts each volume read-only and materializes each object as a
+file with the SecretProviderClass's `filePermission` (`0444` in the shipped
+SPCs). The OpenBao
 role is bound to the `criteria-runner` service account and namespace and has a
 short TTL (one hour by default).
 
