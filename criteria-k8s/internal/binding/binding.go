@@ -42,10 +42,11 @@ const (
 // declare as slots — each config VALUE renders into the tree's declared
 // slot variable through the per-run config rendering.
 var configSlots = map[string]bool{
-	"buildCmd":   true,
-	"testCmd":    true,
-	"ciGateCmd":  true,
-	"baseBranch": true,
+	"buildCmd":           true,
+	"testCmd":            true,
+	"ciGateCmd":          true,
+	"baseBranch":         true,
+	"adapterMemoryLimit": true,
 }
 
 // Payload is one project's binding (the criteria-binding ConfigMap's
@@ -120,7 +121,7 @@ func (p Payload) Validate() error {
 	}
 	for slot := range p.Config {
 		if !configSlots[slot] {
-			return fmt.Errorf("binding config slot %q is not one of the platform config keys (buildCmd, testCmd, ciGateCmd, baseBranch)", slot)
+			return fmt.Errorf("binding config slot %q is not one of the platform config keys (buildCmd, testCmd, ciGateCmd, baseBranch, adapterMemoryLimit)", slot)
 		}
 		if p.Config[slot] == "" {
 			return fmt.Errorf("binding config.%s must be a string value", slot)

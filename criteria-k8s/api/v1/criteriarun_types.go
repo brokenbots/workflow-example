@@ -1031,10 +1031,11 @@ var SchemeBuilder = runtime.NewSchemeBuilder(addKnownTypes)
 // it. Shared by internal/routes (workflow-interface parsing) and
 // internal/controller (render-time slot validation).
 var KB310ConfigSlotVariables = map[string]string{
-	"buildCmd":   "build_cmd",
-	"testCmd":    "test_cmd",
-	"ciGateCmd":  "ci_gate_cmd",
-	"baseBranch": "base_branch",
+	"buildCmd":           "build_cmd",
+	"testCmd":            "test_cmd",
+	"ciGateCmd":          "ci_gate_cmd",
+	"baseBranch":         "base_branch",
+	"adapterMemoryLimit": "adapter_memory_limit",
 }
 
 // AddToScheme adds the types in this group-version to the given scheme.

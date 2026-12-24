@@ -21,6 +21,7 @@ import (
 	"strings"
 
 	v1 "github.com/brokenbots/workflow-example/criteria-k8s/api/v1"
+	"k8s.io/apimachinery/pkg/api/resource"
 )
 
 const (
@@ -240,12 +241,13 @@ type WorkflowInterfaceMount struct {
 // declaration (KB-310): a config key the tree honors, the tree variable it
 // lands in, and the step/agent that consumes it. Declared slots are
 // limited to the platform config key surface (buildCmd, testCmd, ciGateCmd,
-// baseBranch) with their canonical delivery variables — those are the keys
-// a project binding can carry through the KB-103 per-run config rendering.
+// baseBranch, adapterMemoryLimit) with their canonical delivery variables —
+// those are the keys a project binding can carry through the KB-103 per-run
+// config rendering.
 type WorkflowInterfaceConfigSlot struct {
 	// Slot is the config key name the binding may carry (camelCase,
 	// lowercase first letter). Must be one of the platform config keys
-	// (buildCmd, testCmd, ciGateCmd, baseBranch).
+	// (buildCmd, testCmd, ciGateCmd, baseBranch, adapterMemoryLimit).
 	Slot string `json:"slot"`
 	// Variable is the tree variable the slot's value renders as.
 	Variable string `json:"variable"`
@@ -313,6 +315,14 @@ type ConfigEntry struct {
 	// by the routes schema of record. Whitespace rejects (git refs never
 	// carry whitespace).
 	BaseBranch string `json:"baseBranch,omitempty"`
+	// AdapterMemoryLimit (KB-431) is the memory limit for the run's
+	// headroom containers (runner, run-duration adapters, per-scope
+	// adapter/peer pods) — burst headroom only, requests are untouched so
+	// scheduling is unchanged. Empty keeps the operator's 8Gi default.
+	// Rejects whitespace and anything Kubernetes cannot parse as a
+	// positive resource quantity (an unknown unit would otherwise die at
+	// jobbuilder render time with the session already running).
+	AdapterMemoryLimit string `json:"adapterMemoryLimit,omitempty"`
 	// Tags (KB-154) declares the ticket tags this entry serves: a ticket
 	// carrying a tag in this subset selects the entry's config over the
 	// plain repo config (the tag-group overlay). Omitted keeps the entry
@@ -931,7 +941,7 @@ func validateInterface(iface *WorkflowInterface) error {
 		seenSlots[s.Slot] = true
 		wantVar, ok := v1.KB310ConfigSlotVariables[s.Slot]
 		if !ok {
-			return fmt.Errorf("configSlots[%d] (%s): slot is not a platform config key (declare only buildCmd, testCmd, ciGateCmd, or baseBranch — the keys a project binding can carry, KB-310)", i, s.Slot)
+			return fmt.Errorf("configSlots[%d] (%s): slot is not a platform config key (declare only buildCmd, testCmd, ciGateCmd, baseBranch, or adapterMemoryLimit — the keys a project binding can carry, KB-310)", i, s.Slot)
 		}
 		if s.Variable != wantVar {
 			return fmt.Errorf("configSlots[%d] (%s): variable %q is not the slot's delivery variable %q (the KB-103 render delivers the value as the tree variable, KB-310)", i, s.Slot, s.Variable, wantVar)
@@ -973,16 +983,20 @@ func hasDuplicate(names []string) bool {
 // contains whitespace, so values are only length-checked. KB-154: a
 // declared baseBranch must be a git-ref-shaped name without whitespace,
 // tags must not contain empty names, and tagMatch obeys the route's
-// tagMatch vocabulary.
+// tagMatch vocabulary. KB-431: a declared adapterMemoryLimit must parse as
+// a positive Kubernetes resource quantity — a bad value would otherwise
+// surface as a jobbuilder render fallback to the 8Gi default after the run
+// already started.
 func validateConfigEntry(name string, entry ConfigEntry) error {
 	if !labelRe.MatchString(name) {
 		return fmt.Errorf("name is not a DNS-1123 label")
 	}
 	for field, value := range map[string]string{
-		"buildCmd":   entry.BuildCmd,
-		"testCmd":    entry.TestCmd,
-		"ciGateCmd":  entry.CIGateCmd,
-		"baseBranch": entry.BaseBranch,
+		"buildCmd":           entry.BuildCmd,
+		"testCmd":            entry.TestCmd,
+		"ciGateCmd":          entry.CIGateCmd,
+		"baseBranch":         entry.BaseBranch,
+		"adapterMemoryLimit": entry.AdapterMemoryLimit,
 	} {
 		if value == "" {
 			continue
@@ -993,6 +1007,15 @@ func validateConfigEntry(name string, entry ConfigEntry) error {
 	}
 	if whitespaceRe.MatchString(entry.BaseBranch) {
 		return fmt.Errorf("baseBranch %q must be a git ref name without whitespace", entry.BaseBranch)
+	}
+	if raw := strings.TrimSpace(entry.AdapterMemoryLimit); raw != "" {
+		q, err := resource.ParseQuantity(raw)
+		if err != nil {
+			return fmt.Errorf("adapterMemoryLimit %q is not a Kubernetes resource quantity: %w", entry.AdapterMemoryLimit, err)
+		}
+		if q.Sign() <= 0 {
+			return fmt.Errorf("adapterMemoryLimit %q must be positive", entry.AdapterMemoryLimit)
+		}
 	}
 	for _, tag := range entry.Tags {
 		if tag == "" {

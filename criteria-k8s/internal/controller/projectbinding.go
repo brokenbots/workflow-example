@@ -187,12 +187,13 @@ func (r *CriteriaRunReconciler) renderProjectBindingConfig(ctx context.Context, 
 		return "", fmt.Errorf("parsing project binding ConfigMap %s/%s: %w", ns, ref.Name, err)
 	}
 	render := &criteriav1.RunConfigRender{
-		ConfigMap:       ref.Name,
-		ResourceVersion: cm.ResourceVersion,
-		BuildCmd:        payload.Config["buildCmd"],
-		TestCmd:         payload.Config["testCmd"],
-		CIGateCmd:       payload.Config["ciGateCmd"],
-		BaseBranch:      payload.Config["baseBranch"],
+		ConfigMap:          ref.Name,
+		ResourceVersion:    cm.ResourceVersion,
+		BuildCmd:           payload.Config["buildCmd"],
+		TestCmd:            payload.Config["testCmd"],
+		CIGateCmd:          payload.Config["ciGateCmd"],
+		BaseBranch:         payload.Config["baseBranch"],
+		AdapterMemoryLimit: payload.Config["adapterMemoryLimit"],
 	}
 	// Config slots stay tree-declared (KB-310 unknown-slot rule holds for
 	// the VALUES dimension too): the payload parse rejects unknown slot

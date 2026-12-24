@@ -132,12 +132,13 @@ func (r *CriteriaRunReconciler) renderRunConfig(ctx context.Context, run *criter
 	}
 
 	render := &criteriav1.RunConfigRender{
-		ConfigMap:       ref.Name,
-		ResourceVersion: cm.ResourceVersion,
-		BuildCmd:        firstNonEmpty(cm.Data["buildCmd"], run.Spec.BuildCmd),
-		TestCmd:         firstNonEmpty(cm.Data["testCmd"], run.Spec.TestCmd),
-		CIGateCmd:       firstNonEmpty(cm.Data["ciGateCmd"], run.Spec.CIGateCmd),
-		BaseBranch:      firstNonEmpty(cm.Data["baseBranch"], run.Spec.BaseBranch),
+		ConfigMap:          ref.Name,
+		ResourceVersion:    cm.ResourceVersion,
+		BuildCmd:           firstNonEmpty(cm.Data["buildCmd"], run.Spec.BuildCmd),
+		TestCmd:            firstNonEmpty(cm.Data["testCmd"], run.Spec.TestCmd),
+		CIGateCmd:          firstNonEmpty(cm.Data["ciGateCmd"], run.Spec.CIGateCmd),
+		BaseBranch:         firstNonEmpty(cm.Data["baseBranch"], run.Spec.BaseBranch),
+		AdapterMemoryLimit: firstNonEmpty(cm.Data["adapterMemoryLimit"], run.Spec.AdapterMemoryLimit),
 	}
 	if detail := kb310ConfigSlotDetail(run, render, cm.Data); detail != "" {
 		return detail, nil
@@ -227,7 +228,7 @@ func kb310ConfigSlotDetail(run *criteriav1.CriteriaRun, render *criteriav1.RunCo
 	}
 	declaredKeys := func(slot string) bool { return declared[slot] }
 
-	// The four rendered values are the only config a run carries; a
+	// The five rendered values are the only config a run carries; a
 	// non-empty value for an undeclared slot is a binding override the
 	// tree does not support. Empty/absent values override nothing and are
 	// fine (a tree declares the slots it reads, not everything it may
@@ -237,6 +238,7 @@ func kb310ConfigSlotDetail(run *criteriav1.CriteriaRun, render *criteriav1.RunCo
 		{"testCmd", render.TestCmd},
 		{"ciGateCmd", render.CIGateCmd},
 		{"baseBranch", render.BaseBranch},
+		{"adapterMemoryLimit", render.AdapterMemoryLimit},
 	} {
 		if slot.value != "" && !declaredKeys(slot.name) {
 			return fmt.Sprintf("config slot %q carries a value (%q) but the workflow interface of tree %q declares no such config slot%s (unknown-slot, fail closed: the tree decides what may be overridden, KB-310)",
@@ -289,14 +291,15 @@ func hasSpecRender(spec criteriav1.CriteriaRunSpec) bool {
 	return spec.BuildCmd != "" || spec.TestCmd != "" || spec.CIGateCmd != ""
 }
 
-// applyRenderToSpec forces the recorded render's command and base-branch
-// values onto the run's spec copy (never persisted) so every pass builds
-// child Jobs on the config the run was admitted under.
+// applyRenderToSpec forces the recorded render's command, base-branch, and
+// adapter-memory-limit values onto the run's spec copy (never persisted) so
+// every pass builds child Jobs on the config the run was admitted under.
 func applyRenderToSpec(spec *criteriav1.CriteriaRunSpec, render criteriav1.RunConfigRender) {
 	spec.BuildCmd = render.BuildCmd
 	spec.TestCmd = render.TestCmd
 	spec.CIGateCmd = render.CIGateCmd
 	spec.BaseBranch = render.BaseBranch
+	spec.AdapterMemoryLimit = render.AdapterMemoryLimit
 }
 
 // specFieldsRender renders the spec fields alone (no ConfigMap behind
@@ -304,10 +307,11 @@ func applyRenderToSpec(spec *criteriav1.CriteriaRunSpec, render criteriav1.RunCo
 // on.
 func specFieldsRender(spec criteriav1.CriteriaRunSpec) *criteriav1.RunConfigRender {
 	return &criteriav1.RunConfigRender{
-		BuildCmd:   spec.BuildCmd,
-		TestCmd:    spec.TestCmd,
-		CIGateCmd:  spec.CIGateCmd,
-		BaseBranch: spec.BaseBranch,
+		BuildCmd:           spec.BuildCmd,
+		TestCmd:            spec.TestCmd,
+		CIGateCmd:          spec.CIGateCmd,
+		BaseBranch:         spec.BaseBranch,
+		AdapterMemoryLimit: spec.AdapterMemoryLimit,
 	}
 }
 

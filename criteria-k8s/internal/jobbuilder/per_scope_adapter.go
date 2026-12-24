@@ -7,6 +7,7 @@ import (
 	criteriav1 "github.com/brokenbots/workflow-example/criteria-k8s/api/v1"
 	"github.com/brokenbots/workflow-example/criteria-k8s/internal/events"
 	corev1 "k8s.io/api/core/v1"
+	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
@@ -204,7 +205,7 @@ func perScopeAdapterContainer(run *criteriav1.CriteriaRun, defaults Defaults, sc
 		Command:         []string{"/opt/criteria-pod-adapter/adapter.sh"},
 		Env:             appendEnvDistinct(env, plan.adapterEnvs()),
 		VolumeMounts:    plan.adapterMounts(!wireTokenDelivery(scope, runnerIP) || plan.declaresDataMount()),
-		Resources:       adapterResources(kind),
+		Resources:       adapterResources(kind, adapterMemoryLimit(run)),
 	}
 }
 
@@ -263,7 +264,13 @@ func trimHyphens(s string) string {
 	return s
 }
 
-func adapterResources(kind string) corev1.ResourceRequirements {
+// adapterResources builds one adapter kind's resource requirements. The
+// base kinds stay fixed; copilot/shell ride the run's resolved adapter
+// memory limit (KB-431, default 8Gi — the CRI-272/KB-95 raise history lives
+// in the comments below): the limit is burst headroom only, so requests are
+// untouched and scheduling is unchanged, while heavy repos (KB-421
+// claude-agent, OOMKilled at 8Gi) opt up via their repo config.
+func adapterResources(kind string, memLimit resource.Quantity) corev1.ResourceRequirements {
 	resources := corev1.ResourceRequirements{
 		Requests: corev1.ResourceList{
 			corev1.ResourceMemory: resourceQuantity("512Mi"),
@@ -284,8 +291,9 @@ func adapterResources(kind string) corev1.ResourceRequirements {
 				// CRI-272: the 4Gi cap OOM-killed the adapter mid-tool on
 				// memory-heavy workloads (npm ci + full test baseline + Go
 				// builds in one sandbox), which surfaced as the copilot
-				// session-death crash family. Raise to 8Gi.
-				corev1.ResourceMemory: resourceQuantity("8Gi"),
+				// session-death crash family. Base 8Gi; KB-431 lets the run
+				// resolve it higher (KB-421 claude-agent needs 12Gi).
+				corev1.ResourceMemory: memLimit.DeepCopy(),
 				corev1.ResourceCPU:    resourceQuantity("2000m"),
 			},
 		}
@@ -299,7 +307,7 @@ func adapterResources(kind string) corev1.ResourceRequirements {
 		// Requests stay at 512Mi so scheduling is unchanged; the limit is
 		// burst headroom only.
 		resources.Limits = corev1.ResourceList{
-			corev1.ResourceMemory: resourceQuantity("8Gi"),
+			corev1.ResourceMemory: memLimit.DeepCopy(),
 			corev1.ResourceCPU:    resourceQuantity("2000m"),
 		}
 	}

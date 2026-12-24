@@ -10,6 +10,7 @@ import (
 	criteriav1 "github.com/brokenbots/workflow-example/criteria-k8s/api/v1"
 	"github.com/brokenbots/workflow-example/criteria-k8s/internal/events"
 	corev1 "k8s.io/api/core/v1"
+	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
@@ -473,7 +474,7 @@ func perScopePeerContainer(run *criteriav1.CriteriaRun, defaults Defaults, plan 
 		SecurityContext: restrictedContainerSecurityContext(),
 		Env:             appendEnvDistinct(env, plan.adapterEnvs()),
 		VolumeMounts:    peerContainerMounts(plan, includeData, members),
-		Resources:       peerContainerResources(members),
+		Resources:       peerContainerResources(members, adapterMemoryLimit(run)),
 	}
 }
 
@@ -1182,11 +1183,14 @@ func peerContainerMounts(plan *workflowPlan, includeData bool, members []events.
 
 // peerContainerResources takes the per-resource maximum across the hosted
 // members: a multi-kind pair hosts every kind's children in one container,
-// so the container must fit the hungriest member's declaration.
-func peerContainerResources(members []events.LifecycleEvent) corev1.ResourceRequirements {
-	res := adapterResources(adapterKind(members[0]))
+// so the container must fit the hungriest member's declaration. All member
+// adapters ride the same run-resolved memory limit (KB-431), unless a base
+// kind sits in the pair — a max() across 2Gi/copilot keeps the base kinds
+// fixed while the copilot/shell members carry the resolved limit.
+func peerContainerResources(members []events.LifecycleEvent, memLimit resource.Quantity) corev1.ResourceRequirements {
+	res := adapterResources(adapterKind(members[0]), memLimit)
 	for _, member := range members[1:] {
-		other := adapterResources(adapterKind(member))
+		other := adapterResources(adapterKind(member), memLimit)
 		for _, name := range []corev1.ResourceName{corev1.ResourceCPU, corev1.ResourceMemory} {
 			resMax(res.Requests, other.Requests, name)
 			resMax(res.Limits, other.Limits, name)
