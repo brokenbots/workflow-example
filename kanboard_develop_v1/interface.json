@@ -46,6 +46,12 @@
       "variable": "ci_gate_cmd",
       "target": "pair_programming_loop developer CI gate",
       "description": "Command the developer step uses as its CI gate before review."
+    },
+    {
+      "slot": "adapterMemoryLimit",
+      "variable": "adapter_memory_limit",
+      "target": "operator jobbuilder (runner, run-duration adapters, per-scope adapter/peer pods)",
+      "description": "Memory limit for the run's headroom containers (KB-431): Kubernetes binary quantity at or above the 2Gi floor; empty keeps the operator default 8Gi. Heavy repos opt up (e.g. 12Gi for criteria-typescript-adapter-claude-agent). Burst headroom only: memory requests stay fixed at 2Gi."
     }
   ]
 }
