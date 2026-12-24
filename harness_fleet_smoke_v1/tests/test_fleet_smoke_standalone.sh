@@ -649,22 +649,27 @@ if [ "$(grep -c 'resourceQuantity(' "$peer_src")" = "0" ]; then
 else
     fail "F37 source: per_scope_peer.go hand-writes resourceQuantity literals (peer ceilings would bypass the shared table)"
 fi
-if grep -q 'res := adapterResources(adapterKind(members\[0\]))' "$peer_src" && \
+if grep -q 'res := adapterResources(adapterKind(members\[0\]), memLimit)' "$peer_src" && \
    grep -q 'resMax(res.Requests' "$peer_src" && grep -q 'resMax(res.Limits' "$peer_src"; then
     ok "F37 source: the peer builder seeds from the SAME shared adapterResources table and only resMax's per-member maxima"
 else
     fail "F37 source: the peer builder lost the shared-seed + resMax mechanism"
 fi
+if grep -q 'AdapterMemoryLimitDefault = "8Gi"' "$REPO_ROOT/criteria-k8s/internal/jobbuilder/memlimit.go"; then
+    ok "F37 default: the KB-431 parameter-driven limit falls back to the pinned 8Gi default (CRI-272/KB-95 history carried in memlimit.go)"
+else
+    fail "F37 default: the KB-431 resolver default drifted from 8Gi (the engine ceiling must be re-observed, not assumed)"
+fi
 shared_table="$(awk '/^func adapterResources/,/^}/' "$adapter_src")"
 f37_missing=""
 for lit in 'resourceQuantity("512Mi")' 'resourceQuantity("250m")' 'resourceQuantity("2Gi")' 'resourceQuantity("1000m")' \
-           'resourceQuantity("8Gi")' 'resourceQuantity("2000m")' '"copilot"' '"shell"' 'CRI-272' 'KB-95'; do
+           'resourceQuantity("2000m")' 'memLimit.DeepCopy()' '"copilot"' '"shell"' 'CRI-272' 'KB-95'; do
     if ! grep -qF "$lit" <<<"$shared_table"; then
         f37_missing+="$lit "
     fi
 done
 if [ -z "$f37_missing" ]; then
-    ok "F37 table: the shared ceiling set is pinned verbatim (default 512Mi/250m → 2Gi/1000m; copilot 2Gi/500m → 8Gi/2000m CRI-272; shell limit raised to 8Gi/2000m KB-95)"
+    ok "F37 table: the shared ceiling set is pinned verbatim (default 512Mi/250m → 2Gi/1000m; copilot 2Gi/500m → resolver-driven/2000m CRI-272; shell limit raised to resolver-driven/2000m KB-95; the memory limit rides the run-resolved memLimit — KB-431 — with the 8Gi fallback pinned in memlimit.go)"
 else
     fail "F37 table: shared ceiling set drifted; missing [$f37_missing] (a ceiling changed in the engine must be re-observed, not assumed)"
 fi
