@@ -50,8 +50,8 @@ fail_merge() {
 }
 
 cleanup() {
-  rm -f "$RUN_DIR/.merge.rows.ndjson" "$RUN_DIR/.merge.compose.$$.err" \
-        "$RUN_DIR/.merge.selfcheck.$$.err"
+  rm -f "$RUN_DIR/.merge.rows.ndjson" "$RUN_DIR/.merge.stale.$$.ndjson" \
+        "$RUN_DIR/.merge.compose.$$.err" "$RUN_DIR/.merge.selfcheck.$$.err"
   rm -rf "$RAW_DIR"
 }
 
