@@ -93,15 +93,19 @@ DRY_RUN=1 ./k8s/launch-ticket-job.sh
 
 ### Credential handling
 
-The Job template supplies credentials as environment variables through the
-optional `linear-intake-credentials` Secret: the launcher builds it straight
-from the `LINEAR_API_KEY`, `WORKFLOW_GITHUB_TOKEN`, `REVIEWER_GITHUB_TOKEN`
-env vars (uppercase keys), while `k8s/create-secret-from-openbao.sh`
-rebuilds it (lowercase keys, plus the castle config) from the OpenBao
-`criteria/linear` storage. The `criteria-base` entrypoint forwards the
-remaining argv to `criteria apply`. The entrypoint has no `/secrets` fallback.
-File-backed secret handling is an image-mode / operator concern: the
-pod-adapter runner reads `linear_api_key` from the `linear-spc` CSI mount and
-passes the GitHub tokens to `criteria apply` as `file:` variable origins from
-`/home/criteria/secrets`; project bindings mount their SPC lanes at the paths
-the binding declares.
+The Job template consumes credentials as environment variables from the
+optional `linear-intake-credentials` Secret (uppercase keys:
+`LINEAR_API_KEY`, `WORKFLOW_GITHUB_TOKEN`, `REVIEWER_GITHUB_TOKEN`). With
+`CREATE_SECRET=true`, the launcher (`k8s/launch-ticket-job.sh`) builds that
+Secret from the uppercase env vars you export.
+`k8s/create-secret-from-openbao.sh` is a separate tool for a different
+consumer: by default it writes a `criteria-secrets` Secret (override with
+`SECRET_NAME`), lowercase keys plus the castle config, from the OpenBao
+`criteria/linear` storage — it does not populate the Job's Secret. The
+`criteria-base` entrypoint forwards the remaining argv to
+`criteria apply` and has no `/secrets` fallback. File-backed secret
+handling is an image-mode /
+operator concern: the pod-adapter runner reads `linear_api_key` from the
+`linear-spc` CSI mount and passes the GitHub tokens to `criteria apply` as
+`file:` variable origins from `/home/criteria/secrets`; project bindings
+mount their SPC lanes at the paths the binding declares.
