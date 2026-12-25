@@ -72,4 +72,27 @@ for crd in "${CRDS[@]:1}"; do
         fail "CRD status schemas have drifted: ${CRDS[0]} differs from $crd (the copies are hand-maintained; keep them byte-consistent in their status schema)"
 done
 
+# KB-310/KB-431 shape tripwire: spec.workflow.interface must nest under the
+# workflow property (it is what admission validates the project binding
+# against), never as a sibling of spec.workflow — a mis-indented block
+# parses into spec.properties.interface and the API server then prunes the
+# stamped interface off every run, failing admission closed. The KB-431
+# adapterMemoryLimit fields must be present on spec and status.configRender.
+for crd in "${CRDS[@]}"; do
+    awk '
+        /^                workflow:$/ {inwf=1; next}
+        inwf && /^                [^ ]/ && !/^                    / {inwf=0}
+        inwf && /^                    interface:$/ {found=1}
+        END {exit(found?0:1)}
+    ' "$crd" || fail "workflow.interface is absent from the spec.workflow schema of $crd (mis-indented sibling under spec? the API server would prune the stamped interface)"
+    grep -q '^                adapterMemoryLimit:$' "$crd" || \
+        fail "spec.adapterMemoryLimit is absent from the spec schema of $crd"
+    awk '
+        /^            status:$/ {on=1; next}
+        on && /^            [^ ]/ {on=0}
+        on && /^                    adapterMemoryLimit:$/ {found=1}
+        END {exit(found?0:1)}
+    ' "$crd" || fail "status.configRender.adapterMemoryLimit is absent from the status schema of $crd"
+done
+
 echo "OK: every CriteriaRunStatus field is present in the status schema of all ${#CRDS[@]} CRD copies"
